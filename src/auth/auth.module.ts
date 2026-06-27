@@ -12,6 +12,9 @@ import { AuthResolver } from './auth.resolver';
 import { AuthController } from './auth.controller';
 import { JwtStrategy } from './strategies/jwt.strategy';
 import { GoogleStrategy } from './strategies/google.strategy';
+import { Role } from '../roles/entities/role.entity';
+import { UpdateTokensInterceptor } from './interceptors/update-tokens.interceptor';
+import { IsUserAllowed } from './interceptors/is-user-allowed.interceptor';
 
 @Module({
   imports: [
@@ -24,10 +27,10 @@ import { GoogleStrategy } from './strategies/google.strategy';
       }),
     }),
     UsersModule,
-    TypeOrmModule.forFeature([User]),
+    TypeOrmModule.forFeature([User, Role]),
   ],
   controllers: [AuthController],
-  providers: [AuthService, AuthResolver, JwtStrategy, GoogleStrategy],
-  exports: [AuthService],
+  providers: [AuthService, AuthResolver, JwtStrategy, GoogleStrategy, UpdateTokensInterceptor, IsUserAllowed],
+  exports: [AuthService, JwtModule, UpdateTokensInterceptor, IsUserAllowed],
 })
 export class AuthModule {}

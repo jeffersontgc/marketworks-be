@@ -9,7 +9,7 @@ import { User } from '../../users/entities/user.entity';
 import { CreateServiceInput } from '../dto/create-service.input';
 import { UpdateServiceInput } from '../dto/update-service.input';
 import { FetchServicesArgs } from '../dto/fetch-services.args';
-import { SuccessResponse } from '../../../utils/models/success';
+import { SuccessResponse } from '../../utils/models/success';
 
 @Injectable()
 export class ServicesService {

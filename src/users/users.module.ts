@@ -10,6 +10,7 @@ import { UsersResolver } from './resolvers/users.resolver';
 import { City } from '../cities/entities/city.entity';
 import { Municipality } from '../municipalities/entities/municipality.entity';
 import { Work } from '../works/entities/work.entity';
+import { Role } from '../roles/entities/role.entity';
 
 @Module({
   imports: [
@@ -22,6 +23,7 @@ import { Work } from '../works/entities/work.entity';
       City,
       Municipality,
       Work,
+      Role,
     ]),
   ],
   providers: [UsersService, UsersResolver],

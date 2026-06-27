@@ -130,7 +130,7 @@ describe('AuthResolver', () => {
       const payload = { sub: 1, uuid: 'user-uuid', email: 'test@example.com' };
       mockAuthService.usersService.findOne.mockResolvedValue(mockUser);
 
-      const result = await resolver.me(payload);
+      const result = await resolver.me(payload as any);
 
       expect(authService.usersService.findOne).toHaveBeenCalledWith('user-uuid');
       expect(result).toEqual(mockUser);

@@ -11,7 +11,7 @@ import { SubscriptionsService } from '../services/subscriptions.service';
 import { Subscription } from '../entities/subscription.entity';
 import { SubscriptionInvoice } from '../entities/subscription-invoice.entity';
 import { User } from '../../users/entities/user.entity';
-import { SubscriptionStatus } from '../../../utils/enums';
+import { SubscriptionStatus } from '../../utils/enums';
 
 describe('SubscriptionsService', () => {
   let service: SubscriptionsService;

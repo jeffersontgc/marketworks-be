@@ -8,7 +8,7 @@ import {
   JoinColumn,
 } from 'typeorm';
 import { User } from '../../users/entities/user.entity';
-import { ReportReason, ReportStatus, BanStatus } from '../../../utils/enums';
+import { ReportReason, ReportStatus, BanStatus } from '../../utils/enums';
 
 @Entity({ name: 'analytics_admin_security_audits' })
 @ObjectType()

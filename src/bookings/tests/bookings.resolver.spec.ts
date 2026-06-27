@@ -1,7 +1,7 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { BookingsResolver } from '../resolvers/bookings.resolver';
 import { BookingsService } from '../services/bookings.service';
-import { BookingStatus } from '../../../utils/enums';
+import { BookingStatus } from '../../utils/enums';
 import { CreateBookingInput } from '../dto/create-booking.input';
 import { UpdateBookingInput } from '../dto/update-booking.input';
 import { FetchBookingsArgs } from '../dto/fetch-bookings.args';

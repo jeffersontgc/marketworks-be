@@ -6,7 +6,7 @@ import {
   IsString,
   IsUUID,
 } from 'class-validator';
-import { ReportReason } from '../../../utils/enums';
+import { ReportReason } from '../../utils/enums';
 
 @InputType()
 export class CreateUserReportInput {

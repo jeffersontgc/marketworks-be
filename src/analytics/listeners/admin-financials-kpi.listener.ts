@@ -6,7 +6,7 @@ import { Repository } from 'typeorm';
 import { AnalyticsAdminFinancialsKpi } from '../entities/analytics-admin-financials-kpi.entity';
 import { Booking } from '../../bookings/entities/booking.entity';
 import { Work } from '../../works/entities/work.entity';
-import { BookingStatus } from '../../../utils/enums';
+import { BookingStatus } from '../../utils/enums';
 
 // Ratio de conversión de referencia NIO -> USD
 const NIO_TO_USD_RATE = 0.027;

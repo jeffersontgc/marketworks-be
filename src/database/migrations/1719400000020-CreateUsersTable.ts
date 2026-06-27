@@ -19,6 +19,7 @@ export class CreateUsersTable1719400000020 implements MigrationInterface {
         "picture_profile" varchar(512),
         "city_id" bigint,
         "municipality_id" bigint,
+        "role_id" bigint,
         "address" varchar(255),
         "is_verified" boolean NOT NULL DEFAULT false,
         "handles_emergencies" boolean NOT NULL DEFAULT false,
@@ -36,6 +37,7 @@ export class CreateUsersTable1719400000020 implements MigrationInterface {
       CREATE INDEX "idx_users_work_type" ON "users" ("work_type_id");
       CREATE INDEX "idx_users_city" ON "users" ("city_id");
       CREATE INDEX "idx_users_municipality" ON "users" ("municipality_id");
+      CREATE INDEX "idx_users_role" ON "users" ("role_id");
       CREATE INDEX "idx_users_emergencies_verified" ON "users" ("handles_emergencies", "is_verified");
       CREATE INDEX "idx_users_ban_control" ON "users" ("ban_type", "ban_until");
       CREATE INDEX "idx_users_created_at" ON "users" ("createdAt");
@@ -43,6 +45,7 @@ export class CreateUsersTable1719400000020 implements MigrationInterface {
       ALTER TABLE "users" ADD CONSTRAINT "fk_users_work_type" FOREIGN KEY ("work_type_id") REFERENCES "works" ("id") ON DELETE SET NULL DEFERRABLE INITIALLY IMMEDIATE;
       ALTER TABLE "users" ADD CONSTRAINT "fk_users_city" FOREIGN KEY ("city_id") REFERENCES "cities" ("id") ON DELETE SET NULL DEFERRABLE INITIALLY IMMEDIATE;
       ALTER TABLE "users" ADD CONSTRAINT "fk_users_municipality" FOREIGN KEY ("municipality_id") REFERENCES "municipalities" ("id") ON DELETE SET NULL DEFERRABLE INITIALLY IMMEDIATE;
+      ALTER TABLE "users" ADD CONSTRAINT "fk_users_role" FOREIGN KEY ("role_id") REFERENCES "roles" ("id") ON DELETE SET NULL DEFERRABLE INITIALLY IMMEDIATE;
     `);
   }
 

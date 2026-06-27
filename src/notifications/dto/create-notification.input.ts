@@ -6,7 +6,7 @@ import {
   IsString,
   IsUUID,
 } from 'class-validator';
-import { NotificationType } from '../../../utils/enums';
+import { NotificationType } from '../../utils/enums';
 
 @InputType()
 export class CreateNotificationInput {

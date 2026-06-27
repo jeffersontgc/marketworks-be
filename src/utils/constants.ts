@@ -1,0 +1,1 @@
+export const ACTIVE_HOURS_ON_PLATFORM = 24;

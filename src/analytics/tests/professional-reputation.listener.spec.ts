@@ -5,7 +5,7 @@ import { AnalyticsProfessionalReputation } from '../entities/analytics-professio
 import { Review } from '../../bookings/entities/review.entity';
 import { User } from '../../users/entities/user.entity';
 import { Booking } from '../../bookings/entities/booking.entity';
-import { BookingStatus } from '../../../utils/enums';
+import { BookingStatus } from '../../utils/enums';
 
 const mockQB = {
   leftJoin: jest.fn().mockReturnThis(),

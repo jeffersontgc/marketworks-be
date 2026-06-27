@@ -6,7 +6,7 @@ import {
   IsString,
   IsUUID,
 } from 'class-validator';
-import { MessageType } from '../../../utils/enums';
+import { MessageType } from '../../utils/enums';
 
 @InputType()
 export class CreateMessageInput {

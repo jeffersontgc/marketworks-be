@@ -7,7 +7,7 @@ import { Notification } from '../entities/notification.entity';
 import { User } from '../../users/entities/user.entity';
 import { CreateNotificationInput } from '../dto/create-notification.input';
 import { FetchNotificationsArgs } from '../dto/fetch-notifications.args';
-import { SuccessResponse } from '../../../utils/models/success';
+import { SuccessResponse } from '../../utils/models/success';
 
 @Injectable()
 export class NotificationsService {

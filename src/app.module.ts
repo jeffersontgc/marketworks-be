@@ -23,6 +23,8 @@ import { AnalyticsModule } from './analytics/analytics.module';
 import { AuthModule } from './auth/auth.module';
 import { CitiesModule } from './cities/cities.module';
 import { MunicipalitiesModule } from './municipalities/municipalities.module';
+import { FilesModule } from './files/files.module';
+import { MetricsModule } from './metrics/metrics.module';
 
 @Module({
   imports: [
@@ -55,11 +57,13 @@ import { MunicipalitiesModule } from './municipalities/municipalities.module';
     GraphQLModule.forRoot<ApolloDriverConfig>({
       driver: ApolloDriver,
       autoSchemaFile: join(process.cwd(), 'src/schema.graphql'),
-      playground: true,
-      introspection: true,
+      playground: process.env.GRAPHQL_PLAYGROUND === '1',
+      introspection: process.env.GRAPHQL_PLAYGROUND === '1',
     }),
     DatabaseModule,
     EventEmitterModule.forRoot({ wildcard: true, delimiter: '.', maxListeners: 20 }),
+    // Métricas Prometheus → Grafana
+    MetricsModule,
     // Módulos del negocio
     AuthModule,
     CitiesModule,
@@ -72,6 +76,7 @@ import { MunicipalitiesModule } from './municipalities/municipalities.module';
     NotificationsModule,
     SubscriptionsModule,
     AnalyticsModule,
+    FilesModule,
   ],
   controllers: [AppController],
   providers: [AppService],

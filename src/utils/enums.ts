@@ -57,6 +57,12 @@ export enum SubscriptionStatus {
   TRIALING = 'trialing',
 }
 
+export enum UserRole {
+  ADMIN = 'ADMIN',
+  PROFESSIONAL = 'PROFESSIONAL',
+  CLIENT = 'CLIENT',
+}
+
 // Registrar los enums en el motor GraphQL
 registerEnumType(BanStatus, { name: 'BanStatus' });
 registerEnumType(BookingStatus, { name: 'BookingStatus' });
@@ -66,3 +72,4 @@ registerEnumType(NotificationType, { name: 'NotificationType' });
 registerEnumType(ReportReason, { name: 'ReportReason' });
 registerEnumType(ReportStatus, { name: 'ReportStatus' });
 registerEnumType(SubscriptionStatus, { name: 'SubscriptionStatus' });
+registerEnumType(UserRole, { name: 'UserRole' });

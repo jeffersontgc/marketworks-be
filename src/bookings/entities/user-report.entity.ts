@@ -11,7 +11,7 @@ import {
 } from 'typeorm';
 import { User } from '../../users/entities/user.entity';
 import { Booking } from './booking.entity';
-import { ReportReason, ReportStatus } from '../../../utils/enums';
+import { ReportReason, ReportStatus } from '../../utils/enums';
 
 @Entity({ name: 'user_reports' })
 @ObjectType()

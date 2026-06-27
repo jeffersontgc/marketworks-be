@@ -9,6 +9,7 @@ Este documento sirve como referencia técnica exhaustiva y guía contextual de l
 El backend está desarrollado sobre **NestJS 11.0.1** y TypeScript, configurado bajo las siguientes especificaciones:
 
 *   **API**: GraphQL mediante **Apollo Server** en enfoque **Code-First**. El esquema de GraphQL se autogenera en `src/schema.graphql` a partir de los decoradores `@ObjectType()`, `@InputType()`, `@ArgsType()`, `@Query()` y `@Mutation()`.
+*   **Documentación REST (Swagger)**: Swagger UI disponible en `/api/docs` para la exploración de todos los endpoints REST interactivos (Google OAuth, Webhooks de Stripe, etc.).
 *   **Base de datos**: **PostgreSQL** administrado mediante el ORM **TypeORM**.
 *   **Caché**: Redis a través de `cache-manager` y `cache-manager-redis-yet` para optimizar consultas repetitivas de solo lectura.
 *   **Colas de Procesamiento**: Redis-backed queues usando **BullMQ** (`@nestjs/bullmq` y `bullmq`) para procesar de forma asíncrona eventos pesados como el registro de auditorías financieras, notificaciones masivas y la sincronización de webhooks de Stripe.
@@ -67,15 +68,9 @@ Para mantener consistencia absoluta en el código, se aplican las siguientes reg
 | Tabla en Base de Datos | `snake_case` plural | `professional_coverages` |
 | Columna en Base de Datos | `snake_case` | `stripe_customer_id` |
 | Propiedad TypeScript | `camelCase` | `stripeCustomerId` |
-| Resolver GraphQL | `PascalCase + Resolver` | `BookingsResolver` |
-| Consulta GraphQL (Query) | `camelCase` | `booking`, `bookings` |
-| Mutación GraphQL (Mutation) | `camelCase` | `createBooking`, `updateBooking` |
+| Resolver Gr## 4. Análisis Detallado del Modelo de Datos (22 Tablas en 12 Módulos)
 
----
-
-## 4. Análisis Detallado del Modelo de Datos (21 Tablas en 11 Módulos)
-
-El esquema relacional de la base de datos se ha agrupado lógicamente en 11 módulos independientes dentro de la carpeta `src/`. Cada entidad cuenta con un identificador numérico interno (`id` autoincremental de tipo `bigint` para búsquedas indexadas y joins eficientes) y un identificador UUID público (`uuid` de tipo `uuid` autogenerado por base de datos) expuesto en la capa GraphQL para protección de IDs internos.
+El esquema relacional de la base de datos se ha agrupado lógicamente en 12 módulos independientes dentro de la carpeta `src/`. Cada entidad cuenta con un identificador numérico interno (`id` autoincremental de tipo `bigint` para búsquedas indexadas y joins eficientes) y un identificador UUID público (`uuid` de tipo `uuid` autogenerado por base de datos) expuesto en la capa GraphQL para protección de IDs internos.
 
 ### A. Módulo `auth` (Autenticación y Sesiones)
 Maneja el registro, inicio de sesión y renovación de credenciales del sistema de forma segura.
@@ -83,35 +78,42 @@ Maneja el registro, inicio de sesión y renovación de credenciales del sistema 
     *   **Login local**: Con hasheo de contraseñas mediante `bcrypt` y firma de par de tokens (Access Token corto y Refresh Token de larga duración almacenado en cookies `httpOnly` seguras).
     *   **Google OAuth 2.0**: Integración a nivel REST (`/auth/google` y `/auth/google/callback`) usando las estrategias nativas de `passport` y `passport-google-oauth20` para verificar perfiles y vincularlos a cuentas existentes de forma segura.
 
-### B. Módulo `cities` (Departamentos / Regiones Autónomas)
+### B. Módulo `roles` (Roles del Sistema)
+Maneja los tipos de acceso o privilegios que un usuario puede tener en la plataforma.
+*   **Entidades**:
+    *   `Role` (`roles`): Almacena los roles únicos predefinidos de la plataforma (ADMIN, PROFESSIONAL, CLIENT) y su estado de activación.
+
+### C. Módulo `cities` (Departamentos / Regiones Autónomas)
 Catálogo de los 17 departamentos/regiones de Nicaragua.
 *   **Entidades**:
     *   `City` (`cities`): Nombre único del departamento y relación `@OneToMany` hacia municipios.
 
-### C. Módulo `municipalities` (Municipios)
+### D. Módulo `municipalities` (Municipios)
 Catálogo de todos los municipios dependientes de cada departamento.
 *   **Entidades**:
     *   `Municipality` (`municipalities`): Nombre del municipio y relación `@ManyToOne` hacia su ciudad/departamento.
 
-### D. Módulo `works` (Categorías y Oficios Globales)
+### E. Módulo `works` (Categorías y Oficios Globales)
 Maneja el catálogo general de oficios que un profesional puede registrar. Consta de 67 profesiones/oficios detallados para una excelente cobertura de mercado.
 *   **Entidades**:
     *   `Work` (`works`): Almacena el nombre único del oficio (ej: "Plomero", "Abogado Penalista"), descripción y URL del ícono representativo.
 *   **Relación**:
     *   Una categoría de trabajo `Work` tiene una relación de uno a muchos (`@OneToMany`) con la entidad `User` (un profesional puede tener un oficio principal).
 
-### E. Módulo `users` (Gestión Unificada de Cuentas y Documentación)
+### F. Módulo `users` (Gestión Unificada de Cuentas y Documentación)
 Módulo central que unifica a los clientes y a los profesionales bajo una misma tabla para simplificar la autenticación, con control estricto de bajas temporales o permanentes.
 *   **Entidades**:
     *   `User` (`users`): Datos principales del usuario (nombres, teléfono nullable, email único, password nullable, bandera de verificación, idiomas, control de ban/sanciones, `authProvider` para diferenciar login local de Google, y `googleId`).
     *   `UserDoc` (`user_docs`): Soporte documental de identidad y competencias técnicas (ej: antecedentes penales, CV, certificaciones de salud).
     *   `ProfessionalCoverage` (`professional_coverages`): Scope de cobertura del profesional (cobertura total de la región de Granada o radial basada en coordenadas GPS y kilómetros).
-    *   `UserNotificationSetting` (`user_notification_settings`): Configuración individual de privacidad del usuario para recibir alertas de mensajería, reseñas o nuevos servicios.
+    *   `UserNotificationSetting` (`user_notification_settings`): Configuración individual de privacidad del usuario para recibir alertas de mensería, reseñas o nuevos servicios.
     *   `UserBlock` (`user_blocks`): Registro de bloqueos mutuos entre usuarios para impedir interacciones.
 *   **Relaciones**:
     *   `User` se conecta con `Work` (`@ManyToOne`) a través de la columna `work_type_id`.
+    *   `User` se conecta con `Role` (`@ManyToOne`) a través de la columna `role_id`.
     *   `User` posee relaciones `@ManyToOne` hacia `City` (`city_id`) y `Municipality` (`municipality_id`).
     *   `User` posee relaciones `@OneToMany` hacia `UserDoc`, `ProfessionalCoverage` y `UserBlock`.
+    *   `User` posee una relación de uno a uno (`@OneToOne`) con `UserNotificationSetting` configurada de forma inversa (la FK `user_id` reside físicamente en `user_notification_settings` para mantener la independencia en la creación de usuarios).serBlock`.
     *   `User` posee una relación de uno a uno (`@OneToOne`) con `UserNotificationSetting` configurada de forma inversa (la FK `user_id` reside físicamente en `user_notification_settings` para mantener la independencia en la creación de usuarios).
 
 ### C. Módulo `services` (Catálogo de Servicios de los Profesionales)
@@ -170,9 +172,9 @@ Especialmente estructurado para alto rendimiento, dividiendo las estadísticas g
     *   `AnalyticsProfessionalConversion` (`analytics_professional_conversion`): Embudo de negociación en el chat (mensajes abiertos, ofertas enviadas, aceptadas y tasa de conversión).
     *   `AnalyticsProfessionalReputation` (`analytics_professional_reputation`): Calificación promedio acumulada, conteo de reviews y producto/servicio estrella.
 
-## 5. Diseño y Flujo de las 25 Migraciones Modulares
+## 5. Diseño y Flujo de las 26 Migraciones Modulares
 
-Para garantizar la estabilidad del esquema en entornos compartidos y locales de base de datos sin depender de sincronizaciones automáticas (`synchronize: false`), las migraciones se han dividido de manera modular en **25 archivos independientes** ejecutados secuencialmente a través del timestamp en su nombre de archivo.
+Para garantizar la estabilidad del esquema en entornos compartidos y locales de base de datos sin depender de sincronizaciones automáticas (`synchronize: false`), las migraciones se han dividido de manera modular en **26 archivos independientes** ejecutados secuencialmente a través del timestamp en su nombre de archivo.
 
 El orden de creación de tablas evita conflictos de integridad referencial (claves foráneas) al estructurar la base de datos de la siguiente manera:
 
@@ -180,30 +182,31 @@ El orden de creación de tablas evita conflictos de integridad referencial (clav
 graph TD
     enums[1. CreateEnums] --> works[2. CreateWorksTable]
     works --> cities_mun[3. CreateCitiesAndMunicipalitiesTable]
-    cities_mun --> users[4. CreateUsersTable]
-    users --> user_docs[5. CreateUserDocsTable]
-    users --> coverages[6. CreateProfessionalCoveragesTable]
-    users --> settings[7. CreateUserNotificationSettingsTable]
-    users --> blocks[8. CreateUserBlocksTable]
-    users --> services[9. CreateServicesTable]
-    users & services --> bookings[10. CreateBookingsTable]
-    bookings --> conversations[11. CreateConversationsTable]
-    conversations --> messages[12. CreateMessagesTable]
-    messages --> message_files[13. CreateMessageFilesTable]
-    bookings --> reviews[14. CreateReviewsTable]
-    users --> notifications[15. CreateNotificationsTable]
-    bookings --> reports[16. CreateUserReportsTable]
-    users --> subscriptions[17. CreateSubscriptionsTable]
-    subscriptions --> invoices[18. CreateSubscriptionInvoicesTable]
+    cities_mun --> roles[4. CreateRolesTable]
+    roles --> users[5. CreateUsersTable]
+    users --> user_docs[6. CreateUserDocsTable]
+    users --> coverages[7. CreateProfessionalCoveragesTable]
+    users --> settings[8. CreateUserNotificationSettingsTable]
+    users --> blocks[9. CreateUserBlocksTable]
+    users --> services[10. CreateServicesTable]
+    users & services --> bookings[11. CreateBookingsTable]
+    bookings --> conversations[12. CreateConversationsTable]
+    conversations --> messages[13. CreateMessagesTable]
+    messages --> message_files[14. CreateMessageFilesTable]
+    bookings --> reviews[15. CreateReviewsTable]
+    users --> notifications[16. CreateNotificationsTable]
+    bookings --> reports[17. CreateUserReportsTable]
+    users --> subscriptions[18. CreateSubscriptionsTable]
+    subscriptions --> invoices[19. CreateSubscriptionInvoicesTable]
     
     %% Analíticas
-    works --> a_fin[19. CreateAnalyticsAdminFinancialsKpisTable]
-    users --> a_sec[20. CreateAnalyticsAdminSecurityAuditsTable]
-    marketplace[21. CreateAnalyticsAdminMarketplaceHealthTable]
-    sub_kpis[22. CreateAnalyticsAdminSubscriptionsKpisTable]
-    users --> ap_fin[23. CreateAnalyticsProfessionalFinancialsTable]
-    users --> ap_conv[24. CreateAnalyticsProfessionalConversionTable]
-    users & services --> ap_rep[25. CreateAnalyticsProfessionalReputationTable]
+    works --> a_fin[20. CreateAnalyticsAdminFinancialsKpisTable]
+    users --> a_sec[21. CreateAnalyticsAdminSecurityAuditsTable]
+    marketplace[22. CreateAnalyticsAdminMarketplaceHealthTable]
+    sub_kpis[23. CreateAnalyticsAdminSubscriptionsKpisTable]
+    users --> ap_fin[24. CreateAnalyticsProfessionalFinancialsTable]
+    users --> ap_conv[25. CreateAnalyticsProfessionalConversionTable]
+    users & services --> ap_rep[26. CreateAnalyticsProfessionalReputationTable]
 ```
 
 ### Tabla Completa del Orden de Migraciones
@@ -213,7 +216,8 @@ graph TD
 | `1719400000000-CreateEnums` | 8 Enums (`ban_status`, `booking_status`, etc.) | Ninguna |
 | `1719400000010-CreateWorksTable` | Tabla `works` | Ninguna |
 | `1719400000015-CreateCitiesAndMunicipalities` | Tablas `cities` y `municipalities` | `cities.id` |
-| `1719400000020-CreateUsersTable` | Tabla `users` | `works.id`, `cities.id`, `municipalities.id` |
+| `1719400000018-CreateRolesTable` | Tabla `roles` y enum `user_role` | Ninguna |
+| `1719400000020-CreateUsersTable` | Tabla `users` | `works.id`, `cities.id`, `municipalities.id`, `roles.id` |
 | `1719400000030-CreateUserDocsTable` | Tabla `user_docs` | `users.id` |
 | `1719400000040-CreateProfessionalCoveragesTable` | Tabla `professional_coverages` | `users.id` |
 | `1719400000050-CreateUserNotificationSettingsTable` | Tabla `user_notification_settings` | `users.id` |

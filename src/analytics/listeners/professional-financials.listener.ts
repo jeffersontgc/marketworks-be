@@ -6,7 +6,7 @@ import { Repository } from 'typeorm';
 import { AnalyticsProfessionalFinancial } from '../entities/analytics-professional-financial.entity';
 import { Booking } from '../../bookings/entities/booking.entity';
 import { User } from '../../users/entities/user.entity';
-import { BookingStatus } from '../../../utils/enums';
+import { BookingStatus } from '../../utils/enums';
 
 const NIO_TO_USD_RATE = 0.027;
 

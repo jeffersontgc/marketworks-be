@@ -1,4 +1,5 @@
 import { ObjectType, Field, HideField } from '@nestjs/graphql';
+import { ApiProperty } from '@nestjs/swagger';
 import {
   Entity,
   PrimaryGeneratedColumn,
@@ -14,7 +15,7 @@ import {
 } from 'typeorm';
 
 import { Work } from '../../works/entities/work.entity';
-import { BanStatus } from '../../../utils/enums';
+import { BanStatus } from '../../utils/enums';
 import { UserDoc } from './user-doc.entity';
 import { ProfessionalCoverage } from './professional-coverage.entity';
 import { UserNotificationSetting } from './user-notification-setting.entity';
@@ -28,6 +29,7 @@ import { Conversation } from '../../conversations/entities/conversation.entity';
 import { Notification } from '../../notifications/entities/notification.entity';
 import { Service } from '../../services/entities/service.entity';
 import { Subscription } from '../../subscriptions/entities/subscription.entity';
+import { Role } from '../../roles/entities/role.entity';
 
 @Entity({ name: 'users' })
 @ObjectType()
@@ -36,14 +38,17 @@ export class User {
   @HideField()
   id: number;
 
+  @ApiProperty({ description: 'Identificador único UUID del usuario', example: 'd3b07384-d113-49c3-a5f1-831818274771' })
   @Column({ type: 'uuid', unique: true, default: () => 'gen_random_uuid()' })
   @Field(() => String)
   uuid: string;
 
+  @ApiProperty({ description: 'Nombre del usuario', example: 'Juan' })
   @Column({ type: 'varchar', length: 100 })
   @Field(() => String)
   firstname: string;
 
+  @ApiProperty({ description: 'Apellido del usuario', example: 'Pérez' })
   @Column({ type: 'varchar', length: 100 })
   @Field(() => String)
   lastname: string;
@@ -56,6 +61,7 @@ export class User {
   @Field(() => String, { nullable: true })
   phone?: string;
 
+  @ApiProperty({ description: 'Correo electrónico único del usuario', example: 'juan.perez@example.com' })
   @Column({ type: 'varchar', length: 255, unique: true })
   @Field(() => String)
   email: string;
@@ -64,6 +70,7 @@ export class User {
   @HideField()
   password?: string;
 
+  @ApiProperty({ description: 'Proveedor de autenticación', example: 'local' })
   @Column({
     name: 'auth_provider',
     type: 'varchar',
@@ -83,6 +90,7 @@ export class User {
   @HideField()
   googleId?: string;
 
+  @ApiProperty({ description: 'URL de la foto de perfil del usuario', example: 'https://example.com/foto.jpg', nullable: true })
   @Column({
     name: 'picture_profile',
     type: 'varchar',
@@ -114,6 +122,7 @@ export class User {
   @Field(() => String, { nullable: true })
   address?: string;
 
+  @ApiProperty({ description: 'Indica si la cuenta del usuario está verificada', example: true })
   @Column({ name: 'is_verified', type: 'boolean', default: false })
   @Field(() => Boolean)
   isVerified: boolean;
@@ -135,6 +144,23 @@ export class User {
   workTypeId?: number;
 
   @Column({
+    name: 'role_id',
+    type: 'integer',
+    nullable: false,
+  })
+  @Field(() => Number)
+  roleId: number;
+
+  @ApiProperty({ description: 'Rol asignado al usuario', type: () => Role })
+  @ManyToOne(() => Role, (role) => role.users, {
+    nullable: false,
+    onDelete: 'RESTRICT',
+  })
+  @JoinColumn({ name: 'role_id' })
+  @Field(() => Role)
+  role: Role;
+
+  @Column({
     name: 'ban_type',
     type: 'enum',
     enum: BanStatus,
@@ -151,10 +177,12 @@ export class User {
   @Field(() => String, { nullable: true })
   banReason?: string;
 
+  @ApiProperty({ description: 'Fecha de creación del registro' })
   @CreateDateColumn({ name: 'createdAt', type: 'timestamp' })
   @Field(() => Date)
   createdAt: Date;
 
+  @ApiProperty({ description: 'Fecha de última actualización del registro' })
   @UpdateDateColumn({ name: 'updatedAt', type: 'timestamp' })
   @Field(() => Date)
   updatedAt: Date;

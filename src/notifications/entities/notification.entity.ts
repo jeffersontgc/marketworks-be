@@ -11,7 +11,7 @@ import {
   Index,
 } from 'typeorm';
 import { User } from '../../users/entities/user.entity';
-import { NotificationType } from '../../../utils/enums';
+import { NotificationType } from '../../utils/enums';
 
 @Entity({ name: 'notifications' })
 @Index('idx_notifications_unread', ['userId', 'isRead'])

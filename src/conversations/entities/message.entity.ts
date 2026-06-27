@@ -13,7 +13,7 @@ import {
 import { User } from '../../users/entities/user.entity';
 import { Conversation } from './conversation.entity';
 import { MessageFile } from './message-file.entity';
-import { MessageType, OfferStatus } from '../../../utils/enums';
+import { MessageType, OfferStatus } from '../../utils/enums';
 
 @Entity({ name: 'messages' })
 @ObjectType()

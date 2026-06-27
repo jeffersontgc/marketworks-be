@@ -7,7 +7,7 @@ import {
   IsString,
   IsUUID,
 } from 'class-validator';
-import { BanStatus } from '../../../utils/enums';
+import { BanStatus } from '../../utils/enums';
 
 @InputType()
 export class UpdateUserInput {

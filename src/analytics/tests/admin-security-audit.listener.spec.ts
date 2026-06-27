@@ -4,7 +4,7 @@ import { AdminSecurityAuditListener } from '../listeners/admin-security-audit.li
 import { AnalyticsAdminSecurityAudit } from '../entities/analytics-admin-security-audit.entity';
 import { UserReport } from '../../bookings/entities/user-report.entity';
 import { User } from '../../users/entities/user.entity';
-import { BanStatus, ReportReason, ReportStatus } from '../../../utils/enums';
+import { BanStatus, ReportReason, ReportStatus } from '../../utils/enums';
 
 const mockAuditRepo = {
   findOne: jest.fn(),

@@ -1,7 +1,7 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { SubscriptionsResolver } from '../resolvers/subscriptions.resolver';
 import { SubscriptionsService } from '../services/subscriptions.service';
-import { SubscriptionStatus } from '../../../utils/enums';
+import { SubscriptionStatus } from '../../utils/enums';
 import { CreateSubscriptionInput } from '../dto/create-subscription.input';
 import { UpdateSubscriptionInput } from '../dto/update-subscription.input';
 import { FetchSubscriptionsArgs } from '../dto/fetch-subscriptions.args';

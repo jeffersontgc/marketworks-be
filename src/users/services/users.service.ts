@@ -9,11 +9,12 @@ import { User } from '../entities/user.entity';
 import { CreateUserInput } from '../dto/create-user.input';
 import { UpdateUserInput } from '../dto/update-user.input';
 import { FetchUsersArgs } from '../dto/fetch-users.args';
-import { SuccessResponse } from '../../../utils/models/success';
-import { BanStatus } from '../../../utils/enums';
+import { SuccessResponse } from '../../utils/models/success';
+import { BanStatus } from '../../utils/enums';
 import { City } from '../../cities/entities/city.entity';
 import { Municipality } from '../../municipalities/entities/municipality.entity';
 import { Work } from '../../works/entities/work.entity';
+import { Role } from '../../roles/entities/role.entity';
 
 @Injectable()
 export class UsersService {
@@ -26,6 +27,8 @@ export class UsersService {
     private readonly municipalityRepo: Repository<Municipality>,
     @InjectRepository(Work)
     private readonly workRepo: Repository<Work>,
+    @InjectRepository(Role)
+    private readonly roleRepo: Repository<Role>,
     private readonly eventEmitter: EventEmitter2,
   ) {}
 
@@ -75,16 +78,21 @@ export class UsersService {
   async findByEmail(email: string): Promise<User | null> {
     return this.userRepo.findOne({
       where: { email },
-      relations: { city: true, municipality: true },
+      relations: { city: true, municipality: true, role: true },
     });
   }
 
   async create(args: CreateUserInput): Promise<SuccessResponse> {
-    const { password, workTypeUuid, cityUuid, municipalityUuid, ...rest } =
-      args;
+    const { password, roleValue, workTypeUuid, cityUuid, municipalityUuid, ...rest } = args;
     const hashedPassword = password
       ? await bcrypt.hash(password, 10)
       : undefined;
+
+    // Resolver el rol por su valor en el enum
+    const role = await this.roleRepo.findOne({ where: { value: roleValue } });
+    if (!role) {
+      throw new NotFoundException(`Rol '${roleValue}' no encontrado`);
+    }
 
     let workType = undefined;
     if (workTypeUuid) {
@@ -107,6 +115,7 @@ export class UsersService {
       ...rest,
       password: hashedPassword,
       uuid: uuidv4(),
+      role,
       workType,
       city,
       municipality,
@@ -155,6 +164,19 @@ export class UsersService {
     }
 
     return { status: 'ok', uuid };
+  }
+
+  async findByUuid(uuid: string): Promise<User | null> {
+    return this.userRepo.findOne({
+      where: {
+        uuid,
+      },
+      relations: {
+        role: true,
+        city: true,
+        municipality: true,
+      },
+    });
   }
 
   async remove(uuid: string): Promise<SuccessResponse> {

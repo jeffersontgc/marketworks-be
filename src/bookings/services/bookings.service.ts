@@ -18,7 +18,7 @@ import { UpdateBookingInput } from '../dto/update-booking.input';
 import { FetchBookingsArgs } from '../dto/fetch-bookings.args';
 import { CreateReviewInput } from '../dto/create-review.input';
 import { CreateUserReportInput } from '../dto/create-user-report.input';
-import { SuccessResponse } from '../../../utils/models/success';
+import { SuccessResponse } from '../../utils/models/success';
 
 @Injectable()
 export class BookingsService {

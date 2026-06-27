@@ -6,7 +6,7 @@ import { User } from '../../users/entities/user.entity';
 import { Service } from '../../services/entities/service.entity';
 import { Conversation } from '../../conversations/entities/conversation.entity';
 import { Booking } from '../../bookings/entities/booking.entity';
-import { BookingStatus } from '../../../utils/enums';
+import { BookingStatus } from '../../utils/enums';
 
 const mockHealthRepo = {
   findOne: jest.fn(),

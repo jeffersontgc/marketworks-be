@@ -4,7 +4,7 @@ import { NotificationsService } from '../services/notifications.service';
 import { NotificationsPaginated } from '../models/notifications';
 import { CreateNotificationInput } from '../dto/create-notification.input';
 import { FetchNotificationsArgs } from '../dto/fetch-notifications.args';
-import { SuccessResponse } from '../../../utils/models/success';
+import { SuccessResponse } from '../../utils/models/success';
 
 @Resolver(() => Notification)
 export class NotificationsResolver {

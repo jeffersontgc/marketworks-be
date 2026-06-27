@@ -13,7 +13,7 @@ import {
 } from 'typeorm';
 import { User } from '../../users/entities/user.entity';
 import { Service } from '../../services/entities/service.entity';
-import { BookingStatus } from '../../../utils/enums';
+import { BookingStatus } from '../../utils/enums';
 import { Conversation } from '../../conversations/entities/conversation.entity';
 import { Review } from './review.entity';
 import { UserReport } from './user-report.entity';

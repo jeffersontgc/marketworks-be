@@ -1,11 +1,13 @@
 import { InputType, Field, Float } from '@nestjs/graphql';
 import {
   IsEmail,
+  IsEnum,
   IsNotEmpty,
   IsOptional,
   IsString,
   IsUUID,
 } from 'class-validator';
+import { UserRole } from '../../utils/enums';
 
 @InputType()
 export class CreateUserInput {
@@ -33,6 +35,11 @@ export class CreateUserInput {
   @IsString()
   @Field(() => String)
   password: string;
+
+  @IsNotEmpty()
+  @IsEnum(UserRole)
+  @Field(() => UserRole)
+  roleValue: UserRole;
 
   @IsOptional()
   @IsString()

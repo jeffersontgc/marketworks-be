@@ -12,7 +12,7 @@ import {
 } from 'typeorm';
 import { User } from '../../users/entities/user.entity';
 import { SubscriptionInvoice } from './subscription-invoice.entity';
-import { SubscriptionStatus } from '../../../utils/enums';
+import { SubscriptionStatus } from '../../utils/enums';
 
 @Entity({ name: 'subscriptions' })
 @ObjectType()

@@ -6,7 +6,7 @@ import { Repository } from 'typeorm';
 import { AnalyticsAdminSecurityAudit } from '../entities/analytics-admin-security-audit.entity';
 import { UserReport } from '../../bookings/entities/user-report.entity';
 import { User } from '../../users/entities/user.entity';
-import { ReportReason, ReportStatus } from '../../../utils/enums';
+import { ReportReason, ReportStatus } from '../../utils/enums';
 
 export interface ReportCreatedPayload {
   reportedUuid: string;

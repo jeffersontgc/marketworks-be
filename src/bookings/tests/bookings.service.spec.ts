@@ -13,7 +13,7 @@ import { Review } from '../entities/review.entity';
 import { UserReport } from '../entities/user-report.entity';
 import { User } from '../../users/entities/user.entity';
 import { Service } from '../../services/entities/service.entity';
-import { BookingStatus } from '../../../utils/enums';
+import { BookingStatus } from '../../utils/enums';
 import { CreateBookingInput } from '../dto/create-booking.input';
 
 describe('BookingsService', () => {

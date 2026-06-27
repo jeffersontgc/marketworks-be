@@ -9,13 +9,19 @@ import { ConfigType } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import * as bcrypt from 'bcrypt';
+import { StringValue } from 'ms';
 
 import config from '../config';
+
 import { UsersService } from '../users/services/users.service';
 import { User } from '../users/entities/user.entity';
+
+import { Role } from '../roles/entities/role.entity';
+
 import { RegisterInput } from './dto/register.input';
 import { LoginInput } from './dto/login.input';
 import { AuthResponse } from './models/auth-response.model';
+import { UserRole } from '../utils/enums';
 
 export interface GoogleProfile {
   googleId: string;
@@ -25,26 +31,41 @@ export interface GoogleProfile {
   picture: string | null;
 }
 
+interface RefreshTokenPayload {
+  sub: string;
+}
+
 @Injectable()
 export class AuthService {
   constructor(
     @Inject(config.KEY)
     private readonly configService: ConfigType<typeof config>,
+
     private readonly jwtService: JwtService,
-    readonly usersService: UsersService,
+
+    public readonly usersService: UsersService,
+
     @InjectRepository(User)
     private readonly userRepo: Repository<User>,
+
+    @InjectRepository(Role)
+    private readonly roleRepo: Repository<Role>,
   ) {}
 
-  // ─── Registro local ──────────────────────────────────────────────────────────
+  // ────────────────────────────────────────────────────────────────────────────
+  // Registro local
+  // ────────────────────────────────────────────────────────────────────────────
 
   async register(input: RegisterInput): Promise<AuthResponse> {
     const existing = await this.usersService.findByEmail(input.email);
+
     if (existing) {
       throw new ConflictException('El email ya está registrado');
     }
 
     const hashedPassword = await bcrypt.hash(input.password, 12);
+
+    const role = await this.getClientRole();
 
     const user = this.userRepo.create({
       firstname: input.firstname,
@@ -53,9 +74,13 @@ export class AuthService {
       password: hashedPassword,
       phone: input.phone || null,
       authProvider: 'local',
+      role,
     });
 
     const saved = await this.userRepo.save(user);
+
+    // Aseguramos la relación para el JWT
+    saved.role = role;
 
     return {
       accessToken: this.generateAccessToken(saved),
@@ -63,21 +88,23 @@ export class AuthService {
     };
   }
 
-  // ─── Login local ─────────────────────────────────────────────────────────────
+  // ────────────────────────────────────────────────────────────────────────────
+  // Login local
+  // ────────────────────────────────────────────────────────────────────────────
 
   async login(input: LoginInput): Promise<AuthResponse> {
     const user = await this.usersService.findByEmail(input.email);
+
     if (!user) {
       throw new UnauthorizedException('Credenciales inválidas');
     }
 
     if (!user.password) {
-      throw new UnauthorizedException(
-        'Esta cuenta fue registrada con Google. Usa el inicio de sesión con Google.',
-      );
+      throw new UnauthorizedException('Esta cuenta fue registrada con Google.');
     }
 
     const isPasswordValid = await bcrypt.compare(input.password, user.password);
+
     if (!isPasswordValid) {
       throw new UnauthorizedException('Credenciales inválidas');
     }
@@ -88,28 +115,38 @@ export class AuthService {
     };
   }
 
-  // ─── Login con Google (recibe perfil de Passport) ─────────────────────────────
+  // ────────────────────────────────────────────────────────────────────────────
+  // Login Google
+  // ────────────────────────────────────────────────────────────────────────────
 
   async googleLogin(profile: GoogleProfile): Promise<AuthResponse> {
-    // Buscar usuario existente por googleId o email
     let user = await this.userRepo.findOne({
       where: [
-        { googleId: profile.googleId },
-        { email: profile.email },
+        {
+          googleId: profile.googleId,
+        },
+        {
+          email: profile.email,
+        },
       ],
+      relations: {
+        role: true,
+      },
     });
 
     if (user) {
-      // Vincular Google si el usuario existía solo con login local
       if (!user.googleId) {
         user.googleId = profile.googleId;
+
         if (profile.picture && !user.pictureProfile) {
           user.pictureProfile = profile.picture;
         }
-        user = await this.userRepo.save(user);
+
+        await this.userRepo.save(user);
       }
     } else {
-      // Crear nuevo usuario con Google
+      const role = await this.getClientRole();
+
       user = this.userRepo.create({
         email: profile.email,
         firstname: profile.firstname,
@@ -120,8 +157,13 @@ export class AuthService {
         isVerified: true,
         password: null,
         phone: null,
+        role,
       });
+
       user = await this.userRepo.save(user);
+
+      // Aseguramos la relación
+      user.role = role;
     }
 
     return {
@@ -130,15 +172,30 @@ export class AuthService {
     };
   }
 
-  // ─── Refresh Token ────────────────────────────────────────────────────────────
+  // ────────────────────────────────────────────────────────────────────────────
+  // Refresh Token
+  // ────────────────────────────────────────────────────────────────────────────
 
   async refreshTokens(refreshToken: string): Promise<AuthResponse> {
     try {
-      const payload = this.jwtService.verify(refreshToken, {
-        secret: this.configService.jwt.refreshSecret,
+      const payload = this.jwtService.verify<RefreshTokenPayload>(
+        refreshToken,
+        {
+          secret: this.configService.jwt.refreshSecret,
+        },
+      );
+
+      const user = await this.userRepo.findOne({
+        where: {
+          uuid: payload.sub,
+        },
+        relations: {
+          role: true,
+          city: true,
+          municipality: true,
+        },
       });
 
-      const user = await this.userRepo.findOne({ where: { id: payload.sub } });
       if (!user) {
         throw new UnauthorizedException('Usuario no encontrado');
       }
@@ -152,25 +209,51 @@ export class AuthService {
     }
   }
 
-  // ─── Generadores de tokens ────────────────────────────────────────────────────
+  // ────────────────────────────────────────────────────────────────────────────
+  // Tokens
+  // ────────────────────────────────────────────────────────────────────────────
 
   generateAccessToken(user: User): string {
     return this.jwtService.sign(
-      { sub: Number(user.id), uuid: user.uuid, email: user.email },
+      {
+        sub: user.uuid,
+        email: user.email,
+        role: user.role.value,
+      },
       {
         secret: this.configService.jwt.secret,
-        expiresIn: this.configService.jwt.accessExpiration as any,
+        expiresIn: this.configService.jwt.accessExpiration as StringValue,
       },
     );
   }
 
   generateRefreshToken(user: User): string {
     return this.jwtService.sign(
-      { sub: Number(user.id), uuid: user.uuid },
+      {
+        sub: user.uuid,
+      },
       {
         secret: this.configService.jwt.refreshSecret,
-        expiresIn: this.configService.jwt.refreshExpiration as any,
+        expiresIn: this.configService.jwt.refreshExpiration as StringValue,
       },
     );
+  }
+
+  // ────────────────────────────────────────────────────────────────────────────
+  // Roles
+  // ────────────────────────────────────────────────────────────────────────────
+
+  private async getClientRole(): Promise<Role> {
+    const role = await this.roleRepo.findOne({
+      where: {
+        value: UserRole.CLIENT,
+      },
+    });
+
+    if (!role) {
+      throw new UnauthorizedException('Rol CLIENT no encontrado');
+    }
+
+    return role;
   }
 }

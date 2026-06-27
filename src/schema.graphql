@@ -204,6 +204,19 @@ enum SubscriptionStatus {
   TRIALING
 }
 
+type Role {
+  uuid: String!
+  value: UserRole!
+  name: String!
+  status: Boolean!
+}
+
+enum UserRole {
+  ADMIN
+  PROFESSIONAL
+  CLIENT
+}
+
 type User {
   uuid: String!
   firstname: String!
@@ -220,6 +233,8 @@ type User {
   handlesEmergencies: Boolean!
   isBilingual: Boolean!
   languages: [String]
+  roleId: Float!
+  role: Role!
   banType: BanStatus!
   banUntil: DateTime
   banReason: String
@@ -487,6 +502,7 @@ input CreateUserInput {
   phone: String!
   email: String!
   password: String!
+  roleValue: UserRole!
   profilePhoto: String
   address: String
   latitude: Float
@@ -507,6 +523,7 @@ input UpdateUserInput {
   latitude: Float
   longitude: Float
   isVerified: Boolean
+  banType: BanStatus
   workTypeUuid: String
   cityUuid: String
   municipalityUuid: String

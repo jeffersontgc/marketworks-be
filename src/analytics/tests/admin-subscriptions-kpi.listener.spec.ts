@@ -4,7 +4,7 @@ import { AdminSubscriptionsKpiListener } from '../listeners/admin-subscriptions-
 import { AnalyticsAdminSubscriptionsKpi } from '../entities/analytics-admin-subscriptions-kpi.entity';
 import { Subscription } from '../../subscriptions/entities/subscription.entity';
 import { SubscriptionInvoice } from '../../subscriptions/entities/subscription-invoice.entity';
-import { SubscriptionStatus } from '../../../utils/enums';
+import { SubscriptionStatus } from '../../utils/enums';
 
 const mockInvoiceQB = {
   where: jest.fn().mockReturnThis(),

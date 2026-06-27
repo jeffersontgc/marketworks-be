@@ -39,4 +39,7 @@ export default registerAs('config', () => ({
   sentry: {
     dsn: process.env.SENTRY_DSN || '',
   },
+  frontend: {
+    url: process.env.FRONTEND_URL || 'localhost',
+  },
 }));

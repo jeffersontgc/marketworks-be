@@ -9,8 +9,8 @@ import { AuthResponse } from './models/auth-response.model';
 import { GqlAuthGuard } from './guards/gql-auth.guard';
 import { CurrentUser } from './decorators/current-user.decorator';
 import { User } from '../users/entities/user.entity';
-import { SuccessResponse } from '../../utils/models/success';
-import { JwtPayload } from './strategies/jwt.strategy';
+import { SuccessResponse } from '../utils/models/success';
+import { JwtPayload, ValidatedUser } from './strategies/jwt.strategy';
 
 const REFRESH_COOKIE = 'mw_refresh_token';
 const COOKIE_OPTIONS = {
@@ -76,7 +76,7 @@ export class AuthResolver {
 
   @Query(() => User)
   @UseGuards(GqlAuthGuard)
-  async me(@CurrentUser() user: JwtPayload): Promise<User> {
+  async me(@CurrentUser() user: ValidatedUser): Promise<User> {
     return this.authService.usersService.findOne(user.uuid);
   }
 

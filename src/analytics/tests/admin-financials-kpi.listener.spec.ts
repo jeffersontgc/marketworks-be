@@ -4,7 +4,7 @@ import { AdminFinancialsKpiListener } from '../listeners/admin-financials-kpi.li
 import { AnalyticsAdminFinancialsKpi } from '../entities/analytics-admin-financials-kpi.entity';
 import { Booking } from '../../bookings/entities/booking.entity';
 import { Work } from '../../works/entities/work.entity';
-import { BookingStatus } from '../../../utils/enums';
+import { BookingStatus } from '../../utils/enums';
 
 const mockQB = {
   leftJoin: jest.fn().mockReturnThis(),

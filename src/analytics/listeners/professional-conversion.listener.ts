@@ -7,7 +7,7 @@ import { AnalyticsProfessionalConversion } from '../entities/analytics-professio
 import { Conversation } from '../../conversations/entities/conversation.entity';
 import { Booking } from '../../bookings/entities/booking.entity';
 import { User } from '../../users/entities/user.entity';
-import { BookingStatus } from '../../../utils/enums';
+import { BookingStatus } from '../../utils/enums';
 
 export interface ConversationCreatedPayload {
   uuid: string;

@@ -10,7 +10,7 @@ import { User } from '../../users/entities/user.entity';
 import { CreateSubscriptionInput } from '../dto/create-subscription.input';
 import { UpdateSubscriptionInput } from '../dto/update-subscription.input';
 import { FetchSubscriptionsArgs } from '../dto/fetch-subscriptions.args';
-import { SuccessResponse } from '../../../utils/models/success';
+import { SuccessResponse } from '../../utils/models/success';
 
 @Injectable()
 export class SubscriptionsService {
