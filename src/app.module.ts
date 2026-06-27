@@ -7,7 +7,7 @@ import { ThrottlerModule, ThrottlerGuard } from '@nestjs/throttler';
 import { join } from 'path';
 import * as Joi from 'joi';
 import { EventEmitterModule } from '@nestjs/event-emitter';
-import depthLimit from 'graphql-depth-limit';
+const depthLimit = require('graphql-depth-limit');
 
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
@@ -28,6 +28,7 @@ import { CitiesModule } from './cities/cities.module';
 import { MunicipalitiesModule } from './municipalities/municipalities.module';
 import { FilesModule } from './files/files.module';
 import { MetricsModule } from './metrics/metrics.module';
+import { GqlThrottlerGuard } from './auth/guards/gql-throttler.guard';
 
 @Module({
   imports: [
@@ -62,30 +63,37 @@ import { MetricsModule } from './metrics/metrics.module';
       autoSchemaFile: join(process.cwd(), 'src/schema.graphql'),
       playground: process.env.GRAPHQL_PLAYGROUND === '1',
       introspection: process.env.GRAPHQL_PLAYGROUND === '1',
-      // Anti-DoS: limitar profundidad máxima de queries GraphQL a 7 niveles
       validationRules: [depthLimit(7)],
+      context: ({ req, res }) => ({
+        req,
+        res,
+      }),
     }),
     // Rate Limiting Global — Anti-DDoS / Anti-Brute Force
     // 3 perfiles: default (general) | auth (login/register) | strict (refresh)
     ThrottlerModule.forRoot([
       {
         name: 'default',
-        ttl: 60_000,   // ventana de 1 minuto
-        limit: 100,    // máx 100 requests por ventana (general)
+        ttl: 60_000, // ventana de 1 minuto
+        limit: 100, // máx 100 requests por ventana (general)
       },
       {
         name: 'auth',
-        ttl: 900_000,  // ventana de 15 minutos
-        limit: 10,     // máx 10 intentos de login/registro por 15 min
+        ttl: 900_000, // ventana de 15 minutos
+        limit: 10, // máx 10 intentos de login/registro por 15 min
       },
       {
         name: 'strict',
-        ttl: 900_000,  // ventana de 15 minutos
-        limit: 5,      // máx 5 refresh token requests por 15 min
+        ttl: 900_000, // ventana de 15 minutos
+        limit: 5, // máx 5 refresh token requests por 15 min
       },
     ]),
     DatabaseModule,
-    EventEmitterModule.forRoot({ wildcard: true, delimiter: '.', maxListeners: 20 }),
+    EventEmitterModule.forRoot({
+      wildcard: true,
+      delimiter: '.',
+      maxListeners: 20,
+    }),
     // Métricas Prometheus → Grafana
     MetricsModule,
     // Módulos del negocio
@@ -108,10 +116,8 @@ import { MetricsModule } from './metrics/metrics.module';
     // ThrottlerGuard global: aplica rate limiting a todos los endpoints REST
     {
       provide: APP_GUARD,
-      useClass: ThrottlerGuard,
+      useClass: GqlThrottlerGuard,
     },
   ],
 })
 export class AppModule {}
-
-
