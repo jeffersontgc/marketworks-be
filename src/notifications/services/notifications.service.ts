@@ -7,7 +7,7 @@ import { Notification } from '../entities/notification.entity';
 import { User } from '../../users/entities/user.entity';
 import { CreateNotificationInput } from '../dto/create-notification.input';
 import { FetchNotificationsArgs } from '../dto/fetch-notifications.args';
-import { SuccessResponse } from '../../utils/models/success';
+import { SuccessResponse } from '../../../utils/models/success';
 
 @Injectable()
 export class NotificationsService {
@@ -63,10 +63,16 @@ export class NotificationsService {
   }
 
   async markAsRead(uuid: string): Promise<SuccessResponse> {
-    const notification = await this.notificationRepo.findOne({ where: { uuid } });
-    if (!notification) throw new NotFoundException(`Notificación ${uuid} no existe`);
+    const notification = await this.notificationRepo.findOne({
+      where: { uuid },
+    });
+    if (!notification)
+      throw new NotFoundException(`Notificación ${uuid} no existe`);
 
-    await this.notificationRepo.update({ id: notification.id }, { isRead: true });
+    await this.notificationRepo.update(
+      { id: notification.id },
+      { isRead: true },
+    );
     return { status: 'ok', uuid };
   }
 
@@ -74,7 +80,10 @@ export class NotificationsService {
     const user = await this.userRepo.findOne({ where: { uuid: userUuid } });
     if (!user) throw new NotFoundException(`Usuario ${userUuid} no existe`);
 
-    await this.notificationRepo.update({ user: { id: user.id } }, { isRead: true });
+    await this.notificationRepo.update(
+      { user: { id: user.id } },
+      { isRead: true },
+    );
     return { status: 'ok', uuid: userUuid };
   }
 }

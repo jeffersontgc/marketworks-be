@@ -1,6 +1,12 @@
 import { InputType, Field } from '@nestjs/graphql';
-import { IsEnum, IsNotEmpty, IsOptional, IsString, IsUUID } from 'class-validator';
-import { NotificationType } from '../../utils/enums';
+import {
+  IsEnum,
+  IsNotEmpty,
+  IsOptional,
+  IsString,
+  IsUUID,
+} from 'class-validator';
+import { NotificationType } from '../../../utils/enums';
 
 @InputType()
 export class CreateNotificationInput {

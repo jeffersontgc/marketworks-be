@@ -4,7 +4,7 @@ import { ProfessionalFinancialsListener } from '../listeners/professional-financ
 import { AnalyticsProfessionalFinancial } from '../entities/analytics-professional-financial.entity';
 import { Booking } from '../../bookings/entities/booking.entity';
 import { User } from '../../users/entities/user.entity';
-import { BookingStatus } from '../../utils/enums';
+import { BookingStatus } from '../../../utils/enums';
 
 const mockQB = {
   where: jest.fn().mockReturnThis(),
@@ -45,23 +45,34 @@ describe('ProfessionalFinancialsListener → analytics_professional_financials',
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         ProfessionalFinancialsListener,
-        { provide: getRepositoryToken(AnalyticsProfessionalFinancial), useValue: mockFinancialRepo },
+        {
+          provide: getRepositoryToken(AnalyticsProfessionalFinancial),
+          useValue: mockFinancialRepo,
+        },
         { provide: getRepositoryToken(Booking), useValue: mockBookingRepo },
         { provide: getRepositoryToken(User), useValue: mockUserRepo },
       ],
     }).compile();
 
-    listener = module.get<ProfessionalFinancialsListener>(ProfessionalFinancialsListener);
+    listener = module.get<ProfessionalFinancialsListener>(
+      ProfessionalFinancialsListener,
+    );
   });
 
   describe('handleBookingUpdated — filtro de status', () => {
     it('NO procesa si el status es PENDING', async () => {
-      await listener.handleBookingUpdated({ uuid: 'b1', status: BookingStatus.PENDING });
+      await listener.handleBookingUpdated({
+        uuid: 'b1',
+        status: BookingStatus.PENDING,
+      });
       expect(mockBookingRepo.findOne).not.toHaveBeenCalled();
     });
 
     it('NO procesa si el status es ACCEPTED', async () => {
-      await listener.handleBookingUpdated({ uuid: 'b1', status: BookingStatus.ACCEPTED });
+      await listener.handleBookingUpdated({
+        uuid: 'b1',
+        status: BookingStatus.ACCEPTED,
+      });
       expect(mockBookingRepo.findOne).not.toHaveBeenCalled();
     });
 
@@ -72,13 +83,14 @@ describe('ProfessionalFinancialsListener → analytics_professional_financials',
         professional,
       });
       mockQB.getRawOne.mockResolvedValue({ total: '1000' });
-      mockBookingRepo.count
-        .mockResolvedValueOnce(5)
-        .mockResolvedValueOnce(1);
+      mockBookingRepo.count.mockResolvedValueOnce(5).mockResolvedValueOnce(1);
       mockQB.getCount.mockResolvedValue(2);
       mockFinancialRepo.findOne.mockResolvedValue(null);
 
-      await listener.handleBookingUpdated({ uuid: 'b1', status: BookingStatus.COMPLETED });
+      await listener.handleBookingUpdated({
+        uuid: 'b1',
+        status: BookingStatus.COMPLETED,
+      });
 
       expect(mockFinancialRepo.save).toHaveBeenCalledTimes(1);
     });
@@ -94,7 +106,10 @@ describe('ProfessionalFinancialsListener → analytics_professional_financials',
       mockQB.getCount.mockResolvedValue(0);
       mockFinancialRepo.findOne.mockResolvedValue(null);
 
-      await listener.handleBookingUpdated({ uuid: 'b2', status: BookingStatus.CANCELLED });
+      await listener.handleBookingUpdated({
+        uuid: 'b2',
+        status: BookingStatus.CANCELLED,
+      });
 
       expect(mockFinancialRepo.save).toHaveBeenCalledTimes(1);
     });
@@ -108,13 +123,14 @@ describe('ProfessionalFinancialsListener → analytics_professional_financials',
         professional,
       });
       mockQB.getRawOne.mockResolvedValue({ total: '2000' });
-      mockBookingRepo.count
-        .mockResolvedValueOnce(8)
-        .mockResolvedValueOnce(2);
+      mockBookingRepo.count.mockResolvedValueOnce(8).mockResolvedValueOnce(2);
       mockQB.getCount.mockResolvedValue(3);
       mockFinancialRepo.findOne.mockResolvedValue(null);
 
-      await listener.handleBookingUpdated({ uuid: 'b3', status: BookingStatus.COMPLETED });
+      await listener.handleBookingUpdated({
+        uuid: 'b3',
+        status: BookingStatus.COMPLETED,
+      });
 
       expect(mockFinancialRepo.create).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -146,13 +162,14 @@ describe('ProfessionalFinancialsListener → analytics_professional_financials',
         professional,
       });
       mockQB.getRawOne.mockResolvedValue({ total: '3000' });
-      mockBookingRepo.count
-        .mockResolvedValueOnce(10)
-        .mockResolvedValueOnce(1);
+      mockBookingRepo.count.mockResolvedValueOnce(10).mockResolvedValueOnce(1);
       mockQB.getCount.mockResolvedValue(4);
       mockFinancialRepo.findOne.mockResolvedValue(existingRow);
 
-      await listener.handleBookingUpdated({ uuid: 'b4', status: BookingStatus.COMPLETED });
+      await listener.handleBookingUpdated({
+        uuid: 'b4',
+        status: BookingStatus.COMPLETED,
+      });
 
       expect(existingRow.totalEarnedNio).toBe(3000);
       expect(existingRow.jobsCompletedCount).toBe(10);
@@ -172,7 +189,10 @@ describe('ProfessionalFinancialsListener → analytics_professional_financials',
       });
 
       await expect(
-        listener.handleBookingUpdated({ uuid: 'b5', status: BookingStatus.COMPLETED }),
+        listener.handleBookingUpdated({
+          uuid: 'b5',
+          status: BookingStatus.COMPLETED,
+        }),
       ).resolves.not.toThrow();
 
       expect(mockFinancialRepo.save).not.toHaveBeenCalled();

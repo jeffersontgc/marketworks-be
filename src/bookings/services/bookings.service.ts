@@ -1,4 +1,8 @@
-import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
+import {
+  Injectable,
+  NotFoundException,
+  BadRequestException,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { v4 as uuidv4 } from 'uuid';
@@ -14,7 +18,7 @@ import { UpdateBookingInput } from '../dto/update-booking.input';
 import { FetchBookingsArgs } from '../dto/fetch-bookings.args';
 import { CreateReviewInput } from '../dto/create-review.input';
 import { CreateUserReportInput } from '../dto/create-user-report.input';
-import { SuccessResponse } from '../../utils/models/success';
+import { SuccessResponse } from '../../../utils/models/success';
 
 @Injectable()
 export class BookingsService {
@@ -87,13 +91,19 @@ export class BookingsService {
     const client = await this.userRepo.findOne({ where: { uuid: clientUuid } });
     if (!client) throw new NotFoundException(`Cliente ${clientUuid} no existe`);
 
-    const professional = await this.userRepo.findOne({ where: { uuid: professionalUuid } });
-    if (!professional) throw new NotFoundException(`Profesional ${professionalUuid} no existe`);
+    const professional = await this.userRepo.findOne({
+      where: { uuid: professionalUuid },
+    });
+    if (!professional)
+      throw new NotFoundException(`Profesional ${professionalUuid} no existe`);
 
     let service: Service | undefined;
     if (serviceUuid) {
-      service = await this.serviceRepo.findOne({ where: { uuid: serviceUuid } });
-      if (!service) throw new NotFoundException(`Servicio ${serviceUuid} no existe`);
+      service = await this.serviceRepo.findOne({
+        where: { uuid: serviceUuid },
+      });
+      if (!service)
+        throw new NotFoundException(`Servicio ${serviceUuid} no existe`);
     }
 
     const booking = this.bookingRepo.create({
@@ -131,14 +141,21 @@ export class BookingsService {
       where: { uuid: bookingUuid },
       relations: { review: true },
     });
-    if (!booking) throw new NotFoundException(`Booking ${bookingUuid} no existe`);
-    if (booking.review) throw new BadRequestException(`El booking ${bookingUuid} ya cuenta con una reseña`);
+    if (!booking)
+      throw new NotFoundException(`Booking ${bookingUuid} no existe`);
+    if (booking.review)
+      throw new BadRequestException(
+        `El booking ${bookingUuid} ya cuenta con una reseña`,
+      );
 
     const client = await this.userRepo.findOne({ where: { uuid: clientUuid } });
     if (!client) throw new NotFoundException(`Cliente ${clientUuid} no existe`);
 
-    const professional = await this.userRepo.findOne({ where: { uuid: professionalUuid } });
-    if (!professional) throw new NotFoundException(`Profesional ${professionalUuid} no existe`);
+    const professional = await this.userRepo.findOne({
+      where: { uuid: professionalUuid },
+    });
+    if (!professional)
+      throw new NotFoundException(`Profesional ${professionalUuid} no existe`);
 
     const review = this.reviewRepo.create({
       ...rest,
@@ -149,7 +166,9 @@ export class BookingsService {
     });
 
     const saved = await this.reviewRepo.save(review);
-    this.eventEmitter.emit('review.created', { professionalUuid: professional.uuid });
+    this.eventEmitter.emit('review.created', {
+      professionalUuid: professional.uuid,
+    });
     return { status: 'ok', uuid: saved.uuid };
   }
 
@@ -157,16 +176,25 @@ export class BookingsService {
   async createReport(args: CreateUserReportInput): Promise<SuccessResponse> {
     const { reporterUuid, reportedUuid, bookingUuid, ...rest } = args;
 
-    const reporter = await this.userRepo.findOne({ where: { uuid: reporterUuid } });
-    if (!reporter) throw new NotFoundException(`Reportero ${reporterUuid} no existe`);
+    const reporter = await this.userRepo.findOne({
+      where: { uuid: reporterUuid },
+    });
+    if (!reporter)
+      throw new NotFoundException(`Reportero ${reporterUuid} no existe`);
 
-    const reported = await this.userRepo.findOne({ where: { uuid: reportedUuid } });
-    if (!reported) throw new NotFoundException(`Reportado ${reportedUuid} no existe`);
+    const reported = await this.userRepo.findOne({
+      where: { uuid: reportedUuid },
+    });
+    if (!reported)
+      throw new NotFoundException(`Reportado ${reportedUuid} no existe`);
 
     let booking: Booking | undefined;
     if (bookingUuid) {
-      booking = await this.bookingRepo.findOne({ where: { uuid: bookingUuid } });
-      if (!booking) throw new NotFoundException(`Booking ${bookingUuid} no existe`);
+      booking = await this.bookingRepo.findOne({
+        where: { uuid: bookingUuid },
+      });
+      if (!booking)
+        throw new NotFoundException(`Booking ${bookingUuid} no existe`);
     }
 
     const report = this.reportRepo.create({

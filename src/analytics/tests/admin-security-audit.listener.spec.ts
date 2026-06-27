@@ -4,7 +4,7 @@ import { AdminSecurityAuditListener } from '../listeners/admin-security-audit.li
 import { AnalyticsAdminSecurityAudit } from '../entities/analytics-admin-security-audit.entity';
 import { UserReport } from '../../bookings/entities/user-report.entity';
 import { User } from '../../users/entities/user.entity';
-import { BanStatus, ReportReason, ReportStatus } from '../../utils/enums';
+import { BanStatus, ReportReason, ReportStatus } from '../../../utils/enums';
 
 const mockAuditRepo = {
   findOne: jest.fn(),
@@ -37,13 +37,18 @@ describe('AdminSecurityAuditListener → analytics_admin_security_audit', () => 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         AdminSecurityAuditListener,
-        { provide: getRepositoryToken(AnalyticsAdminSecurityAudit), useValue: mockAuditRepo },
+        {
+          provide: getRepositoryToken(AnalyticsAdminSecurityAudit),
+          useValue: mockAuditRepo,
+        },
         { provide: getRepositoryToken(UserReport), useValue: mockReportRepo },
         { provide: getRepositoryToken(User), useValue: mockUserRepo },
       ],
     }).compile();
 
-    listener = module.get<AdminSecurityAuditListener>(AdminSecurityAuditListener);
+    listener = module.get<AdminSecurityAuditListener>(
+      AdminSecurityAuditListener,
+    );
   });
 
   describe('handleReportCreated (report.created)', () => {
@@ -78,7 +83,10 @@ describe('AdminSecurityAuditListener → analytics_admin_security_audit', () => 
     });
 
     it('actualiza fila existente acumulando reportes', async () => {
-      const existingRow = { userFullName: 'Juan Pérez', accumulatedReports: 2 } as any;
+      const existingRow = {
+        userFullName: 'Juan Pérez',
+        accumulatedReports: 2,
+      } as any;
 
       mockUserRepo.findOne.mockResolvedValue(baseUser);
       mockReportRepo.count.mockResolvedValue(3);

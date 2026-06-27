@@ -6,7 +6,7 @@ import { User } from '../../users/entities/user.entity';
 import { Service } from '../../services/entities/service.entity';
 import { Conversation } from '../../conversations/entities/conversation.entity';
 import { Booking } from '../../bookings/entities/booking.entity';
-import { BookingStatus } from '../../utils/enums';
+import { BookingStatus } from '../../../utils/enums';
 
 const mockHealthRepo = {
   findOne: jest.fn(),
@@ -27,10 +27,16 @@ describe('MarketplaceHealthListener → analytics_admin_marketplace_health', () 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         MarketplaceHealthListener,
-        { provide: getRepositoryToken(AnalyticsAdminMarketplaceHealth), useValue: mockHealthRepo },
+        {
+          provide: getRepositoryToken(AnalyticsAdminMarketplaceHealth),
+          useValue: mockHealthRepo,
+        },
         { provide: getRepositoryToken(User), useValue: mockUserRepo },
         { provide: getRepositoryToken(Service), useValue: mockServiceRepo },
-        { provide: getRepositoryToken(Conversation), useValue: mockConversationRepo },
+        {
+          provide: getRepositoryToken(Conversation),
+          useValue: mockConversationRepo,
+        },
         { provide: getRepositoryToken(Booking), useValue: mockBookingRepo },
       ],
     }).compile();
@@ -44,8 +50,8 @@ describe('MarketplaceHealthListener → analytics_admin_marketplace_health', () 
       mockServiceRepo.count.mockResolvedValue(5);
       mockConversationRepo.count.mockResolvedValue(8);
       mockBookingRepo.count
-        .mockResolvedValueOnce(3)  // PENDING
-        .mockResolvedValueOnce(1)  // CANCELLED
+        .mockResolvedValueOnce(3) // PENDING
+        .mockResolvedValueOnce(1) // CANCELLED
         .mockResolvedValueOnce(4); // COMPLETED
       mockHealthRepo.findOne.mockResolvedValue(null);
 

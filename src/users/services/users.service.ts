@@ -9,8 +9,8 @@ import { User } from '../entities/user.entity';
 import { CreateUserInput } from '../dto/create-user.input';
 import { UpdateUserInput } from '../dto/update-user.input';
 import { FetchUsersArgs } from '../dto/fetch-users.args';
-import { SuccessResponse } from '../../utils/models/success';
-import { BanStatus } from '../../utils/enums';
+import { SuccessResponse } from '../../../utils/models/success';
+import { BanStatus } from '../../../utils/enums';
 import { City } from '../../cities/entities/city.entity';
 import { Municipality } from '../../municipalities/entities/municipality.entity';
 import { Work } from '../../works/entities/work.entity';
@@ -61,20 +61,31 @@ export class UsersService {
   async findOne(uuid: string): Promise<User> {
     const user = await this.userRepo.findOne({
       where: { uuid },
-      relations: { workType: true, notificationSettings: true, city: true, municipality: true },
+      relations: {
+        workType: true,
+        notificationSettings: true,
+        city: true,
+        municipality: true,
+      },
     });
     if (!user) throw new NotFoundException(`User ${uuid} no encontrado`);
     return user;
   }
 
   async findByEmail(email: string): Promise<User | null> {
-    return this.userRepo.findOne({ where: { email }, relations: { city: true, municipality: true } });
+    return this.userRepo.findOne({
+      where: { email },
+      relations: { city: true, municipality: true },
+    });
   }
 
   async create(args: CreateUserInput): Promise<SuccessResponse> {
-    const { password, workTypeUuid, cityUuid, municipalityUuid, ...rest } = args;
-    const hashedPassword = password ? await bcrypt.hash(password, 10) : undefined;
-    
+    const { password, workTypeUuid, cityUuid, municipalityUuid, ...rest } =
+      args;
+    const hashedPassword = password
+      ? await bcrypt.hash(password, 10)
+      : undefined;
+
     let workType = undefined;
     if (workTypeUuid) {
       workType = await this.workRepo.findOne({ where: { uuid: workTypeUuid } });
@@ -87,7 +98,9 @@ export class UsersService {
 
     let municipality = undefined;
     if (municipalityUuid) {
-      municipality = await this.municipalityRepo.findOne({ where: { uuid: municipalityUuid } });
+      municipality = await this.municipalityRepo.findOne({
+        where: { uuid: municipalityUuid },
+      });
     }
 
     const user = this.userRepo.create({
@@ -119,7 +132,9 @@ export class UsersService {
 
     let municipality = undefined;
     if (municipalityUuid) {
-      municipality = await this.municipalityRepo.findOne({ where: { uuid: municipalityUuid } });
+      municipality = await this.municipalityRepo.findOne({
+        where: { uuid: municipalityUuid },
+      });
     }
 
     const updateData: any = { ...rest };
@@ -134,7 +149,8 @@ export class UsersService {
 
     // Emitir evento de ban si el campo banType fue modificado
     if (rest.banType !== undefined) {
-      const event = rest.banType === BanStatus.ACTIVE ? 'user.unbanned' : 'user.banned';
+      const event =
+        rest.banType === BanStatus.ACTIVE ? 'user.unbanned' : 'user.banned';
       this.eventEmitter.emit(event, { userUuid: uuid });
     }
 

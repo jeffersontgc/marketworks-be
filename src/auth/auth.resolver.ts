@@ -9,7 +9,7 @@ import { AuthResponse } from './models/auth-response.model';
 import { GqlAuthGuard } from './guards/gql-auth.guard';
 import { CurrentUser } from './decorators/current-user.decorator';
 import { User } from '../users/entities/user.entity';
-import { SuccessResponse } from '../utils/models/success';
+import { SuccessResponse } from '../../utils/models/success';
 import { JwtPayload } from './strategies/jwt.strategy';
 
 const REFRESH_COOKIE = 'mw_refresh_token';

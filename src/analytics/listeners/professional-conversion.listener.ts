@@ -7,7 +7,7 @@ import { AnalyticsProfessionalConversion } from '../entities/analytics-professio
 import { Conversation } from '../../conversations/entities/conversation.entity';
 import { Booking } from '../../bookings/entities/booking.entity';
 import { User } from '../../users/entities/user.entity';
-import { BookingStatus } from '../../utils/enums';
+import { BookingStatus } from '../../../utils/enums';
 
 export interface ConversationCreatedPayload {
   uuid: string;
@@ -64,9 +64,13 @@ export class ProfessionalConversionListener {
 
   // ─── Lógica de Recalculo por Profesional ──────────────────────────────────
 
-  private async recalculateForProfessional(professionalUuid: string): Promise<void> {
+  private async recalculateForProfessional(
+    professionalUuid: string,
+  ): Promise<void> {
     try {
-      const professional = await this.userRepo.findOne({ where: { uuid: professionalUuid } });
+      const professional = await this.userRepo.findOne({
+        where: { uuid: professionalUuid },
+      });
       if (!professional) return;
 
       // 1. Chats abiertos = conversaciones donde este usuario es el profesional
@@ -103,7 +107,8 @@ export class ProfessionalConversionListener {
         row.chatsOpenedCount = chatsOpenedCount;
         row.offersAcceptedCount = offersAcceptedCount;
         row.chatToBookingRate = chatToBookingRate;
-        row.lastNegotiationAt = lastConversation?.createdAt ?? row.lastNegotiationAt;
+        row.lastNegotiationAt =
+          lastConversation?.createdAt ?? row.lastNegotiationAt;
         await this.conversionRepo.save(row);
       } else {
         const newRow = this.conversionRepo.create({

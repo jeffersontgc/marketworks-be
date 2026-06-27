@@ -5,7 +5,7 @@ import { AnalyticsProfessionalConversion } from '../entities/analytics-professio
 import { Conversation } from '../../conversations/entities/conversation.entity';
 import { Booking } from '../../bookings/entities/booking.entity';
 import { User } from '../../users/entities/user.entity';
-import { BookingStatus } from '../../utils/enums';
+import { BookingStatus } from '../../../utils/enums';
 
 const mockConversionRepo = {
   findOne: jest.fn(),
@@ -38,14 +38,22 @@ describe('ProfessionalConversionListener → analytics_professional_conversion',
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         ProfessionalConversionListener,
-        { provide: getRepositoryToken(AnalyticsProfessionalConversion), useValue: mockConversionRepo },
-        { provide: getRepositoryToken(Conversation), useValue: mockConversationRepo },
+        {
+          provide: getRepositoryToken(AnalyticsProfessionalConversion),
+          useValue: mockConversionRepo,
+        },
+        {
+          provide: getRepositoryToken(Conversation),
+          useValue: mockConversationRepo,
+        },
         { provide: getRepositoryToken(Booking), useValue: mockBookingRepo },
         { provide: getRepositoryToken(User), useValue: mockUserRepo },
       ],
     }).compile();
 
-    listener = module.get<ProfessionalConversionListener>(ProfessionalConversionListener);
+    listener = module.get<ProfessionalConversionListener>(
+      ProfessionalConversionListener,
+    );
   });
 
   describe('handleConversationCreated (conversation.created)', () => {
@@ -72,7 +80,10 @@ describe('ProfessionalConversionListener → analytics_professional_conversion',
     });
 
     it('NO procesa si la conversación no tiene profesional', async () => {
-      mockConversationRepo.findOne.mockResolvedValue({ uuid: 'conv-x', professional: null });
+      mockConversationRepo.findOne.mockResolvedValue({
+        uuid: 'conv-x',
+        professional: null,
+      });
 
       await listener.handleConversationCreated({ uuid: 'conv-x' });
 
@@ -82,7 +93,10 @@ describe('ProfessionalConversionListener → analytics_professional_conversion',
 
   describe('handleBookingUpdated (booking.updated → COMPLETED)', () => {
     it('NO procesa si el status no es COMPLETED', async () => {
-      await listener.handleBookingUpdated({ uuid: 'b1', status: BookingStatus.PENDING });
+      await listener.handleBookingUpdated({
+        uuid: 'b1',
+        status: BookingStatus.PENDING,
+      });
       expect(mockBookingRepo.findOne).not.toHaveBeenCalled();
     });
 
@@ -94,7 +108,10 @@ describe('ProfessionalConversionListener → analytics_professional_conversion',
       mockConversationRepo.findOne.mockResolvedValue({ createdAt: new Date() });
       mockConversionRepo.findOne.mockResolvedValue(null);
 
-      await listener.handleBookingUpdated({ uuid: 'b2', status: BookingStatus.COMPLETED });
+      await listener.handleBookingUpdated({
+        uuid: 'b2',
+        status: BookingStatus.COMPLETED,
+      });
 
       expect(mockConversionRepo.create).toHaveBeenCalledWith(
         expect.objectContaining({

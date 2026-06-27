@@ -6,7 +6,7 @@ import { Repository } from 'typeorm';
 import { AnalyticsProfessionalFinancial } from '../entities/analytics-professional-financial.entity';
 import { Booking } from '../../bookings/entities/booking.entity';
 import { User } from '../../users/entities/user.entity';
-import { BookingStatus } from '../../utils/enums';
+import { BookingStatus } from '../../../utils/enums';
 
 const NIO_TO_USD_RATE = 0.027;
 
@@ -61,14 +61,22 @@ export class ProfessionalFinancialsListener {
         .getRawOne<{ total: string }>();
 
       const totalEarnedNio = Number(allCompleted?.total ?? 0);
-      const totalEarnedUsd = Number((totalEarnedNio * NIO_TO_USD_RATE).toFixed(2));
+      const totalEarnedUsd = Number(
+        (totalEarnedNio * NIO_TO_USD_RATE).toFixed(2),
+      );
 
       // 2. Contar jobs completados y cancelados (acumulado)
       const jobsCompletedCount = await this.bookingRepo.count({
-        where: { professional: { id: professional.id }, status: BookingStatus.COMPLETED },
+        where: {
+          professional: { id: professional.id },
+          status: BookingStatus.COMPLETED,
+        },
       });
       const jobsCancelledCount = await this.bookingRepo.count({
-        where: { professional: { id: professional.id }, status: BookingStatus.CANCELLED },
+        where: {
+          professional: { id: professional.id },
+          status: BookingStatus.CANCELLED,
+        },
       });
 
       // 3. Contar jobs completados en el mes actual
@@ -95,7 +103,9 @@ export class ProfessionalFinancialsListener {
         row.jobsCancelledCount = jobsCancelledCount;
         row.monthlyCompletedJobsCount = monthlyCompletedJobsCount;
         row.lastWorkCompletedAt =
-          booking.status === BookingStatus.COMPLETED ? new Date() : row.lastWorkCompletedAt;
+          booking.status === BookingStatus.COMPLETED
+            ? new Date()
+            : row.lastWorkCompletedAt;
         await this.financialRepo.save(row);
       } else {
         const newRow = this.financialRepo.create({

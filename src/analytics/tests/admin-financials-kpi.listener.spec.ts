@@ -4,7 +4,7 @@ import { AdminFinancialsKpiListener } from '../listeners/admin-financials-kpi.li
 import { AnalyticsAdminFinancialsKpi } from '../entities/analytics-admin-financials-kpi.entity';
 import { Booking } from '../../bookings/entities/booking.entity';
 import { Work } from '../../works/entities/work.entity';
-import { BookingStatus } from '../../utils/enums';
+import { BookingStatus } from '../../../utils/enums';
 
 const mockQB = {
   leftJoin: jest.fn().mockReturnThis(),
@@ -40,29 +40,43 @@ describe('AdminFinancialsKpiListener → analytics_admin_financials_kpis', () =>
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         AdminFinancialsKpiListener,
-        { provide: getRepositoryToken(AnalyticsAdminFinancialsKpi), useValue: mockFinancialsRepo },
+        {
+          provide: getRepositoryToken(AnalyticsAdminFinancialsKpi),
+          useValue: mockFinancialsRepo,
+        },
         { provide: getRepositoryToken(Booking), useValue: mockBookingRepo },
         { provide: getRepositoryToken(Work), useValue: mockWorkRepo },
       ],
     }).compile();
 
-    listener = module.get<AdminFinancialsKpiListener>(AdminFinancialsKpiListener);
+    listener = module.get<AdminFinancialsKpiListener>(
+      AdminFinancialsKpiListener,
+    );
   });
 
   describe('handleBookingUpdated', () => {
     it('NO procesa cuando el status no es COMPLETED', async () => {
-      await listener.handleBookingUpdated({ uuid: 'abc', status: BookingStatus.PENDING });
+      await listener.handleBookingUpdated({
+        uuid: 'abc',
+        status: BookingStatus.PENDING,
+      });
       expect(mockBookingRepo.findOne).not.toHaveBeenCalled();
     });
 
     it('NO procesa cuando el status es CANCELLED', async () => {
-      await listener.handleBookingUpdated({ uuid: 'abc', status: BookingStatus.CANCELLED });
+      await listener.handleBookingUpdated({
+        uuid: 'abc',
+        status: BookingStatus.CANCELLED,
+      });
       expect(mockBookingRepo.findOne).not.toHaveBeenCalled();
     });
 
     it('NO actualiza si el booking no existe', async () => {
       mockBookingRepo.findOne.mockResolvedValue(null);
-      await listener.handleBookingUpdated({ uuid: 'ghost', status: BookingStatus.COMPLETED });
+      await listener.handleBookingUpdated({
+        uuid: 'ghost',
+        status: BookingStatus.COMPLETED,
+      });
       expect(mockFinancialsRepo.save).not.toHaveBeenCalled();
     });
   });
@@ -78,7 +92,10 @@ describe('AdminFinancialsKpiListener → analytics_admin_financials_kpis', () =>
       mockQB.getRawMany.mockResolvedValue([{ price: '500' }, { price: '300' }]);
       mockFinancialsRepo.findOne.mockResolvedValue(null);
 
-      await listener.handleBookingUpdated({ uuid: 'b1', status: BookingStatus.COMPLETED });
+      await listener.handleBookingUpdated({
+        uuid: 'b1',
+        status: BookingStatus.COMPLETED,
+      });
 
       expect(mockFinancialsRepo.create).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -96,7 +113,11 @@ describe('AdminFinancialsKpiListener → analytics_admin_financials_kpis', () =>
   describe('recalculateForBooking — actualiza fila existente', () => {
     it('actualiza un KPI row existente con el nuevo acumulado', async () => {
       const workType = { id: 7, name: 'Electricista' };
-      const booking = { uuid: 'b2', status: BookingStatus.COMPLETED, professional: { workType } };
+      const booking = {
+        uuid: 'b2',
+        status: BookingStatus.COMPLETED,
+        professional: { workType },
+      };
       const existingKpi = {
         totalRevenueNio: 100,
         totalRevenueUsd: 2.7,
@@ -106,10 +127,17 @@ describe('AdminFinancialsKpiListener → analytics_admin_financials_kpis', () =>
       } as any;
 
       mockBookingRepo.findOne.mockResolvedValue(booking);
-      mockQB.getRawMany.mockResolvedValue([{ price: '100' }, { price: '200' }, { price: '300' }]);
+      mockQB.getRawMany.mockResolvedValue([
+        { price: '100' },
+        { price: '200' },
+        { price: '300' },
+      ]);
       mockFinancialsRepo.findOne.mockResolvedValue(existingKpi);
 
-      await listener.handleBookingUpdated({ uuid: 'b2', status: BookingStatus.COMPLETED });
+      await listener.handleBookingUpdated({
+        uuid: 'b2',
+        status: BookingStatus.COMPLETED,
+      });
 
       expect(existingKpi.totalRevenueNio).toBe(600);
       expect(existingKpi.totalCompletedJobs).toBe(3);
@@ -129,7 +157,10 @@ describe('AdminFinancialsKpiListener → analytics_admin_financials_kpis', () =>
       mockQB.getRawMany.mockResolvedValue([{ price: '1000' }]);
       mockFinancialsRepo.findOne.mockResolvedValue(null);
 
-      await listener.handleBookingUpdated({ uuid: 'b3', status: BookingStatus.COMPLETED });
+      await listener.handleBookingUpdated({
+        uuid: 'b3',
+        status: BookingStatus.COMPLETED,
+      });
 
       expect(mockFinancialsRepo.create).toHaveBeenCalledWith(
         expect.objectContaining({ totalRevenueUsd: 27 }),

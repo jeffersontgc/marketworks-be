@@ -7,7 +7,7 @@ import { AnalyticsProfessionalReputation } from '../entities/analytics-professio
 import { Review } from '../../bookings/entities/review.entity';
 import { User } from '../../users/entities/user.entity';
 import { Booking } from '../../bookings/entities/booking.entity';
-import { BookingStatus } from '../../utils/enums';
+import { BookingStatus } from '../../../utils/enums';
 
 export interface ReviewCreatedPayload {
   professionalUuid: string;
@@ -35,9 +35,13 @@ export class ProfessionalReputationListener {
 
   // ─── Lógica de Recalculo por Profesional ──────────────────────────────────
 
-  private async recalculateForProfessional(professionalUuid: string): Promise<void> {
+  private async recalculateForProfessional(
+    professionalUuid: string,
+  ): Promise<void> {
     try {
-      const professional = await this.userRepo.findOne({ where: { uuid: professionalUuid } });
+      const professional = await this.userRepo.findOne({
+        where: { uuid: professionalUuid },
+      });
       if (!professional) return;
 
       // 1. Obtener todas las reseñas del profesional
@@ -49,7 +53,10 @@ export class ProfessionalReputationListener {
       const avgRating =
         totalReviewsCount > 0
           ? Number(
-              (reviews.reduce((sum, r) => sum + r.rating, 0) / totalReviewsCount).toFixed(2),
+              (
+                reviews.reduce((sum, r) => sum + r.rating, 0) /
+                totalReviewsCount
+              ).toFixed(2),
             )
           : 0;
       const fiveStarCount = reviews.filter((r) => r.rating === 5).length;
@@ -69,7 +76,11 @@ export class ProfessionalReputationListener {
         .addGroupBy('service.title')
         .orderBy('totalRevenue', 'DESC')
         .limit(1)
-        .getRawOne<{ serviceId: string; serviceName: string; totalRevenue: string }>();
+        .getRawOne<{
+          serviceId: string;
+          serviceName: string;
+          totalRevenue: string;
+        }>();
 
       // 3. Upsert de la fila para este profesional
       let row = await this.reputationRepo.findOne({
@@ -83,7 +94,8 @@ export class ProfessionalReputationListener {
         row.mostProfitableServiceId = profitableResult
           ? Number(profitableResult.serviceId)
           : undefined;
-        row.mostProfitableServiceName = profitableResult?.serviceName ?? undefined;
+        row.mostProfitableServiceName =
+          profitableResult?.serviceName ?? undefined;
         await this.reputationRepo.save(row);
       } else {
         const newRow = this.reputationRepo.create({
@@ -92,7 +104,9 @@ export class ProfessionalReputationListener {
           avgRating,
           totalReviewsCount,
           fiveStarCount,
-          mostProfitableServiceId: profitableResult ? Number(profitableResult.serviceId) : undefined,
+          mostProfitableServiceId: profitableResult
+            ? Number(profitableResult.serviceId)
+            : undefined,
           mostProfitableServiceName: profitableResult?.serviceName ?? undefined,
         });
         await this.reputationRepo.save(newRow);

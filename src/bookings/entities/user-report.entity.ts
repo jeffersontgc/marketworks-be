@@ -11,7 +11,7 @@ import {
 } from 'typeorm';
 import { User } from '../../users/entities/user.entity';
 import { Booking } from './booking.entity';
-import { ReportReason, ReportStatus } from '../../utils/enums';
+import { ReportReason, ReportStatus } from '../../../utils/enums';
 
 @Entity({ name: 'user_reports' })
 @ObjectType()
@@ -64,17 +64,24 @@ export class UserReport {
   @HideField()
   deletedAt?: Date;
 
-  @ManyToOne(() => User, (user) => user.reportsSubmitted, { onDelete: 'RESTRICT' })
+  @ManyToOne(() => User, (user) => user.reportsSubmitted, {
+    onDelete: 'RESTRICT',
+  })
   @JoinColumn({ name: 'reporter_id' })
   @Field(() => User)
   reporter: User;
 
-  @ManyToOne(() => User, (user) => user.reportsReceived, { onDelete: 'RESTRICT' })
+  @ManyToOne(() => User, (user) => user.reportsReceived, {
+    onDelete: 'RESTRICT',
+  })
   @JoinColumn({ name: 'reported_id' })
   @Field(() => User)
   reported: User;
 
-  @ManyToOne(() => Booking, (booking) => booking.reports, { onDelete: 'SET NULL', nullable: true })
+  @ManyToOne(() => Booking, (booking) => booking.reports, {
+    onDelete: 'SET NULL',
+    nullable: true,
+  })
   @JoinColumn({ name: 'booking_id' })
   @Field(() => Booking, { nullable: true })
   booking?: Booking;

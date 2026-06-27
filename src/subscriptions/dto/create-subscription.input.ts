@@ -1,6 +1,13 @@
 import { InputType, Field } from '@nestjs/graphql';
-import { IsDate, IsEnum, IsNotEmpty, IsOptional, IsString, IsUUID } from 'class-validator';
-import { SubscriptionStatus } from '../../utils/enums';
+import {
+  IsDate,
+  IsEnum,
+  IsNotEmpty,
+  IsOptional,
+  IsString,
+  IsUUID,
+} from 'class-validator';
+import { SubscriptionStatus } from '../../../utils/enums';
 
 @InputType()
 export class CreateSubscriptionInput {

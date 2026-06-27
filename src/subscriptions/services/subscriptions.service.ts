@@ -10,7 +10,7 @@ import { User } from '../../users/entities/user.entity';
 import { CreateSubscriptionInput } from '../dto/create-subscription.input';
 import { UpdateSubscriptionInput } from '../dto/update-subscription.input';
 import { FetchSubscriptionsArgs } from '../dto/fetch-subscriptions.args';
-import { SuccessResponse } from '../../utils/models/success';
+import { SuccessResponse } from '../../../utils/models/success';
 
 @Injectable()
 export class SubscriptionsService {
@@ -57,11 +57,14 @@ export class SubscriptionsService {
       where: { uuid },
       relations: { user: true, invoices: true },
     });
-    if (!subscription) throw new NotFoundException(`Suscripción ${uuid} no encontrada`);
+    if (!subscription)
+      throw new NotFoundException(`Suscripción ${uuid} no encontrada`);
     return subscription;
   }
 
-  async findByStripeId(stripeSubscriptionId: string): Promise<Subscription | null> {
+  async findByStripeId(
+    stripeSubscriptionId: string,
+  ): Promise<Subscription | null> {
     return this.subRepo.findOne({
       where: { stripeSubscriptionId },
       relations: { user: true },
@@ -81,7 +84,10 @@ export class SubscriptionsService {
     });
 
     const saved = await this.subRepo.save(subscription);
-    this.eventEmitter.emit('subscription.created', { uuid: saved.uuid, status: saved.status });
+    this.eventEmitter.emit('subscription.created', {
+      uuid: saved.uuid,
+      status: saved.status,
+    });
     return { status: 'ok', uuid: saved.uuid };
   }
 
@@ -89,7 +95,10 @@ export class SubscriptionsService {
     const { uuid, ...rest } = args;
     const subscription = await this.findOne(uuid);
     await this.subRepo.update({ id: subscription.id }, rest);
-    this.eventEmitter.emit('subscription.updated', { uuid, status: rest.status });
+    this.eventEmitter.emit('subscription.updated', {
+      uuid,
+      status: rest.status,
+    });
     return { status: 'ok', uuid };
   }
 }

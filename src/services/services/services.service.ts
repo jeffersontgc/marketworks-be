@@ -9,7 +9,7 @@ import { User } from '../../users/entities/user.entity';
 import { CreateServiceInput } from '../dto/create-service.input';
 import { UpdateServiceInput } from '../dto/update-service.input';
 import { FetchServicesArgs } from '../dto/fetch-services.args';
-import { SuccessResponse } from '../../utils/models/success';
+import { SuccessResponse } from '../../../utils/models/success';
 
 @Injectable()
 export class ServicesService {
@@ -64,9 +64,13 @@ export class ServicesService {
   async create(args: CreateServiceInput): Promise<SuccessResponse> {
     const { professionalUuid, ...rest } = args;
 
-    const professional = await this.userRepo.findOne({ where: { uuid: professionalUuid } });
+    const professional = await this.userRepo.findOne({
+      where: { uuid: professionalUuid },
+    });
     if (!professional) {
-      throw new NotFoundException(`Profesional con uuid ${professionalUuid} no existe`);
+      throw new NotFoundException(
+        `Profesional con uuid ${professionalUuid} no existe`,
+      );
     }
 
     const service = this.serviceRepo.create({

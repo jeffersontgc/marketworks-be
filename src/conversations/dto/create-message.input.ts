@@ -1,6 +1,12 @@
 import { InputType, Field, Float } from '@nestjs/graphql';
-import { IsEnum, IsNotEmpty, IsOptional, IsString, IsUUID } from 'class-validator';
-import { MessageType } from '../../utils/enums';
+import {
+  IsEnum,
+  IsNotEmpty,
+  IsOptional,
+  IsString,
+  IsUUID,
+} from 'class-validator';
+import { MessageType } from '../../../utils/enums';
 
 @InputType()
 export class CreateMessageInput {

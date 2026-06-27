@@ -14,7 +14,7 @@ import {
 } from 'typeorm';
 
 import { Work } from '../../works/entities/work.entity';
-import { BanStatus } from '../../utils/enums';
+import { BanStatus } from '../../../utils/enums';
 import { UserDoc } from './user-doc.entity';
 import { ProfessionalCoverage } from './professional-coverage.entity';
 import { UserNotificationSetting } from './user-notification-setting.entity';
@@ -64,15 +64,31 @@ export class User {
   @HideField()
   password?: string;
 
-  @Column({ name: 'auth_provider', type: 'varchar', length: 20, default: 'local' })
+  @Column({
+    name: 'auth_provider',
+    type: 'varchar',
+    length: 20,
+    default: 'local',
+  })
   @Field(() => String)
   authProvider: string;
 
-  @Column({ name: 'google_id', type: 'varchar', length: 255, unique: true, nullable: true })
+  @Column({
+    name: 'google_id',
+    type: 'varchar',
+    length: 255,
+    unique: true,
+    nullable: true,
+  })
   @HideField()
   googleId?: string;
 
-  @Column({ name: 'picture_profile', type: 'varchar', length: 512, nullable: true })
+  @Column({
+    name: 'picture_profile',
+    type: 'varchar',
+    length: 512,
+    nullable: true,
+  })
   @Field(() => String, { nullable: true })
   pictureProfile?: string;
 
@@ -118,7 +134,12 @@ export class User {
   @HideField()
   workTypeId?: number;
 
-  @Column({ name: 'ban_type', type: 'enum', enum: BanStatus, default: BanStatus.ACTIVE })
+  @Column({
+    name: 'ban_type',
+    type: 'enum',
+    enum: BanStatus,
+    default: BanStatus.ACTIVE,
+  })
   @Field(() => BanStatus)
   banType: BanStatus;
 
@@ -144,7 +165,10 @@ export class User {
 
   // ─── Relaciones del módulo users (sin dependencias circulares) ──────────────
 
-  @ManyToOne(() => Work, (work) => work.users, { onDelete: 'SET NULL', nullable: true })
+  @ManyToOne(() => Work, (work) => work.users, {
+    onDelete: 'SET NULL',
+    nullable: true,
+  })
   @JoinColumn({ name: 'work_type_id' })
   @Field(() => Work, { nullable: true })
   workType?: Work;

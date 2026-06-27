@@ -12,7 +12,7 @@ import {
 } from 'typeorm';
 import { User } from '../../users/entities/user.entity';
 import { SubscriptionInvoice } from './subscription-invoice.entity';
-import { SubscriptionStatus } from '../../utils/enums';
+import { SubscriptionStatus } from '../../../utils/enums';
 
 @Entity({ name: 'subscriptions' })
 @ObjectType()
@@ -29,11 +29,22 @@ export class Subscription {
   @HideField()
   userId: number;
 
-  @Column({ name: 'stripe_customer_id', type: 'varchar', length: 255, unique: true })
+  @Column({
+    name: 'stripe_customer_id',
+    type: 'varchar',
+    length: 255,
+    unique: true,
+  })
   @Field(() => String)
   stripeCustomerId: string;
 
-  @Column({ name: 'stripe_subscription_id', type: 'varchar', length: 255, unique: true, nullable: true })
+  @Column({
+    name: 'stripe_subscription_id',
+    type: 'varchar',
+    length: 255,
+    unique: true,
+    nullable: true,
+  })
   @Field(() => String, { nullable: true })
   stripeSubscriptionId?: string;
 
@@ -41,7 +52,11 @@ export class Subscription {
   @Field(() => String)
   stripePriceId: string;
 
-  @Column({ type: 'enum', enum: SubscriptionStatus, default: SubscriptionStatus.INCOMPLETE })
+  @Column({
+    type: 'enum',
+    enum: SubscriptionStatus,
+    default: SubscriptionStatus.INCOMPLETE,
+  })
   @Field(() => SubscriptionStatus)
   status: SubscriptionStatus;
 

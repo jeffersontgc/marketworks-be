@@ -6,7 +6,7 @@ import { Repository } from 'typeorm';
 import { AnalyticsAdminFinancialsKpi } from '../entities/analytics-admin-financials-kpi.entity';
 import { Booking } from '../../bookings/entities/booking.entity';
 import { Work } from '../../works/entities/work.entity';
-import { BookingStatus } from '../../utils/enums';
+import { BookingStatus } from '../../../utils/enums';
 
 // Ratio de conversión de referencia NIO -> USD
 const NIO_TO_USD_RATE = 0.027;
@@ -30,7 +30,10 @@ export class AdminFinancialsKpiListener {
    * ya que ese es el único estado que genera ingresos reales.
    */
   @OnEvent('booking.updated', { async: true })
-  async handleBookingUpdated(payload: { uuid: string; status?: BookingStatus }) {
+  async handleBookingUpdated(payload: {
+    uuid: string;
+    status?: BookingStatus;
+  }) {
     if (payload.status === BookingStatus.COMPLETED) {
       await this.recalculateForBooking(payload.uuid);
     }
@@ -75,15 +78,20 @@ export class AdminFinancialsKpiListener {
         (sum, b) => sum + parseFloat(b.price ?? '0'),
         0,
       );
-      const totalRevenueUsd = Number((totalRevenueNio * NIO_TO_USD_RATE).toFixed(2));
-      const averageBookingPrice = totalJobs > 0
-        ? Number((totalRevenueNio / totalJobs).toFixed(2))
-        : 0;
+      const totalRevenueUsd = Number(
+        (totalRevenueNio * NIO_TO_USD_RATE).toFixed(2),
+      );
+      const averageBookingPrice =
+        totalJobs > 0 ? Number((totalRevenueNio / totalJobs).toFixed(2)) : 0;
 
       // 3. Upsert de la fila para este tipo de oficio
       const kpiRow = workType
-        ? await this.financialsRepo.findOne({ where: { workTypeId: workType.id as any } })
-        : await this.financialsRepo.findOne({ where: { workTypeId: undefined as any } });
+        ? await this.financialsRepo.findOne({
+            where: { workTypeId: workType.id as any },
+          })
+        : await this.financialsRepo.findOne({
+            where: { workTypeId: undefined as any },
+          });
 
       if (kpiRow) {
         kpiRow.totalRevenueNio = totalRevenueNio;

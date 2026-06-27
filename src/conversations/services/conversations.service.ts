@@ -12,7 +12,7 @@ import { User } from '../../users/entities/user.entity';
 import { CreateConversationInput } from '../dto/create-conversation.input';
 import { CreateMessageInput } from '../dto/create-message.input';
 import { FetchConversationsArgs } from '../dto/fetch-conversations.args';
-import { SuccessResponse } from '../../utils/models/success';
+import { SuccessResponse } from '../../../utils/models/success';
 
 @Injectable()
 export class ConversationsService {
@@ -34,7 +34,8 @@ export class ConversationsService {
     const { page, take, userUuid } = args;
     const skip = (page - 1) * take;
 
-    const query = this.conversationRepo.createQueryBuilder('conversation')
+    const query = this.conversationRepo
+      .createQueryBuilder('conversation')
       .leftJoinAndSelect('conversation.booking', 'booking')
       .leftJoinAndSelect('conversation.client', 'client')
       .leftJoinAndSelect('conversation.professional', 'professional')
@@ -43,7 +44,9 @@ export class ConversationsService {
       .take(take);
 
     if (userUuid) {
-      query.where('client.uuid = :uuid OR professional.uuid = :uuid', { uuid: userUuid });
+      query.where('client.uuid = :uuid OR professional.uuid = :uuid', {
+        uuid: userUuid,
+      });
     }
 
     const [data, total] = await query.getManyAndCount();
@@ -72,21 +75,28 @@ export class ConversationsService {
         },
       },
     });
-    if (!conversation) throw new NotFoundException(`Conversación ${uuid} no encontrada`);
+    if (!conversation)
+      throw new NotFoundException(`Conversación ${uuid} no encontrada`);
     return conversation;
   }
 
   async create(args: CreateConversationInput): Promise<SuccessResponse> {
     const { bookingUuid, clientUuid, professionalUuid } = args;
 
-    const booking = await this.bookingRepo.findOne({ where: { uuid: bookingUuid } });
-    if (!booking) throw new NotFoundException(`Booking ${bookingUuid} no existe`);
+    const booking = await this.bookingRepo.findOne({
+      where: { uuid: bookingUuid },
+    });
+    if (!booking)
+      throw new NotFoundException(`Booking ${bookingUuid} no existe`);
 
     const client = await this.userRepo.findOne({ where: { uuid: clientUuid } });
     if (!client) throw new NotFoundException(`Cliente ${clientUuid} no existe`);
 
-    const professional = await this.userRepo.findOne({ where: { uuid: professionalUuid } });
-    if (!professional) throw new NotFoundException(`Profesional ${professionalUuid} no existe`);
+    const professional = await this.userRepo.findOne({
+      where: { uuid: professionalUuid },
+    });
+    if (!professional)
+      throw new NotFoundException(`Profesional ${professionalUuid} no existe`);
 
     const conversation = this.conversationRepo.create({
       uuid: uuidv4(),
@@ -103,8 +113,11 @@ export class ConversationsService {
   async sendMessage(args: CreateMessageInput): Promise<SuccessResponse> {
     const { conversationUuid, senderUuid, fileUrls, ...rest } = args;
 
-    const conversation = await this.conversationRepo.findOne({ where: { uuid: conversationUuid } });
-    if (!conversation) throw new NotFoundException(`Conversación ${conversationUuid} no existe`);
+    const conversation = await this.conversationRepo.findOne({
+      where: { uuid: conversationUuid },
+    });
+    if (!conversation)
+      throw new NotFoundException(`Conversación ${conversationUuid} no existe`);
 
     const sender = await this.userRepo.findOne({ where: { uuid: senderUuid } });
     if (!sender) throw new NotFoundException(`Emisor ${senderUuid} no existe`);
@@ -119,11 +132,13 @@ export class ConversationsService {
     const savedMessage = await this.messageRepo.save(message);
 
     if (fileUrls && fileUrls.length > 0) {
-      const files = fileUrls.map(url => this.fileRepo.create({
-        uuid: uuidv4(),
-        fileUrl: url,
-        message: savedMessage,
-      }));
+      const files = fileUrls.map((url) =>
+        this.fileRepo.create({
+          uuid: uuidv4(),
+          fileUrl: url,
+          message: savedMessage,
+        }),
+      );
       await this.fileRepo.save(files);
     }
 

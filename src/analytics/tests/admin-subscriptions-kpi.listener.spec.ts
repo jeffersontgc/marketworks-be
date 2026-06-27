@@ -4,7 +4,7 @@ import { AdminSubscriptionsKpiListener } from '../listeners/admin-subscriptions-
 import { AnalyticsAdminSubscriptionsKpi } from '../entities/analytics-admin-subscriptions-kpi.entity';
 import { Subscription } from '../../subscriptions/entities/subscription.entity';
 import { SubscriptionInvoice } from '../../subscriptions/entities/subscription-invoice.entity';
-import { SubscriptionStatus } from '../../utils/enums';
+import { SubscriptionStatus } from '../../../utils/enums';
 
 const mockInvoiceQB = {
   where: jest.fn().mockReturnThis(),
@@ -33,13 +33,21 @@ describe('AdminSubscriptionsKpiListener → analytics_admin_subscriptions_kpis',
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         AdminSubscriptionsKpiListener,
-        { provide: getRepositoryToken(AnalyticsAdminSubscriptionsKpi), useValue: mockKpiRepo },
+        {
+          provide: getRepositoryToken(AnalyticsAdminSubscriptionsKpi),
+          useValue: mockKpiRepo,
+        },
         { provide: getRepositoryToken(Subscription), useValue: mockSubRepo },
-        { provide: getRepositoryToken(SubscriptionInvoice), useValue: mockInvoiceRepo },
+        {
+          provide: getRepositoryToken(SubscriptionInvoice),
+          useValue: mockInvoiceRepo,
+        },
       ],
     }).compile();
 
-    listener = module.get<AdminSubscriptionsKpiListener>(AdminSubscriptionsKpiListener);
+    listener = module.get<AdminSubscriptionsKpiListener>(
+      AdminSubscriptionsKpiListener,
+    );
   });
 
   describe('handleSubscriptionChange (subscription.created / subscription.updated)', () => {
@@ -53,7 +61,10 @@ describe('AdminSubscriptionsKpiListener → analytics_admin_subscriptions_kpis',
         .mockResolvedValueOnce({ mrr: '300.00' });
       mockKpiRepo.findOne.mockResolvedValue(null);
 
-      await listener.handleSubscriptionChange({ uuid: 'sub-1', status: SubscriptionStatus.ACTIVE });
+      await listener.handleSubscriptionChange({
+        uuid: 'sub-1',
+        status: SubscriptionStatus.ACTIVE,
+      });
 
       expect(mockKpiRepo.create).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -85,7 +96,10 @@ describe('AdminSubscriptionsKpiListener → analytics_admin_subscriptions_kpis',
         .mockResolvedValueOnce({ mrr: '600.00' });
       mockKpiRepo.findOne.mockResolvedValue(existingKpi);
 
-      await listener.handleSubscriptionChange({ uuid: 'sub-2', status: SubscriptionStatus.CANCELED });
+      await listener.handleSubscriptionChange({
+        uuid: 'sub-2',
+        status: SubscriptionStatus.CANCELED,
+      });
 
       expect(existingKpi.totalActiveSubscribers).toBe(20);
       expect(existingKpi.totalPastDueSubscribers).toBe(4);
@@ -105,7 +119,10 @@ describe('AdminSubscriptionsKpiListener → analytics_admin_subscriptions_kpis',
       await listener.handleSubscriptionChange({ uuid: 'sub-3' });
 
       expect(mockKpiRepo.create).toHaveBeenCalledWith(
-        expect.objectContaining({ totalCollectedUsd: 0, monthlyRecurringRevenue: 0 }),
+        expect.objectContaining({
+          totalCollectedUsd: 0,
+          monthlyRecurringRevenue: 0,
+        }),
       );
     });
   });

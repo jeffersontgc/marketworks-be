@@ -6,7 +6,7 @@ import { Repository } from 'typeorm';
 import { AnalyticsAdminSecurityAudit } from '../entities/analytics-admin-security-audit.entity';
 import { UserReport } from '../../bookings/entities/user-report.entity';
 import { User } from '../../users/entities/user.entity';
-import { ReportReason, ReportStatus } from '../../utils/enums';
+import { ReportReason, ReportStatus } from '../../../utils/enums';
 
 export interface ReportCreatedPayload {
   reportedUuid: string;
@@ -75,12 +75,15 @@ export class AdminSecurityAuditListener {
         auditRow.userFullName = fullName;
         auditRow.userEmail = user.email;
         auditRow.accumulatedReports = accumulatedReports;
-        auditRow.lastReportReason = lastReportPayload?.reason ?? lastReport?.reason ?? undefined;
-        auditRow.lastReportStatus = lastReportPayload?.status ?? lastReport?.status ?? undefined;
+        auditRow.lastReportReason =
+          lastReportPayload?.reason ?? lastReport?.reason ?? undefined;
+        auditRow.lastReportStatus =
+          lastReportPayload?.status ?? lastReport?.status ?? undefined;
         auditRow.currentBanStatus = user.banType;
         auditRow.banUntil = user.banUntil ?? undefined;
         auditRow.banReason = user.banReason ?? undefined;
-        auditRow.lastIncidentAt = lastReport?.createdAt ?? auditRow.lastIncidentAt;
+        auditRow.lastIncidentAt =
+          lastReport?.createdAt ?? auditRow.lastIncidentAt;
         await this.securityAuditRepo.save(auditRow);
       } else {
         const newRow = this.securityAuditRepo.create({
@@ -89,8 +92,10 @@ export class AdminSecurityAuditListener {
           userFullName: fullName,
           userEmail: user.email,
           accumulatedReports,
-          lastReportReason: lastReportPayload?.reason ?? lastReport?.reason ?? undefined,
-          lastReportStatus: lastReportPayload?.status ?? lastReport?.status ?? undefined,
+          lastReportReason:
+            lastReportPayload?.reason ?? lastReport?.reason ?? undefined,
+          lastReportStatus:
+            lastReportPayload?.status ?? lastReport?.status ?? undefined,
           currentBanStatus: user.banType,
           banUntil: user.banUntil ?? undefined,
           banReason: user.banReason ?? undefined,

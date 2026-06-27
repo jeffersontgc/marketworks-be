@@ -7,7 +7,7 @@ import { Work } from '../entities/work.entity';
 import { CreateWorkInput } from '../dto/create-work.input';
 import { UpdateWorkInput } from '../dto/update-work.input';
 import { FetchWorksArgs } from '../dto/fetch-works.args';
-import { SuccessResponse } from '../../utils/models/success';
+import { SuccessResponse } from '../../../utils/models/success';
 
 @Injectable()
 export class WorksService {
@@ -40,7 +40,8 @@ export class WorksService {
 
   async findOne(uuid: string): Promise<Work> {
     const work = await this.workRepo.findOne({ where: { uuid } });
-    if (!work) throw new NotFoundException(`Work con uuid ${uuid} no encontrado`);
+    if (!work)
+      throw new NotFoundException(`Work con uuid ${uuid} no encontrado`);
     return work;
   }
 

@@ -13,7 +13,7 @@ import {
 import { User } from '../../users/entities/user.entity';
 import { Conversation } from './conversation.entity';
 import { MessageFile } from './message-file.entity';
-import { MessageType, OfferStatus } from '../../utils/enums';
+import { MessageType, OfferStatus } from '../../../utils/enums';
 
 @Entity({ name: 'messages' })
 @ObjectType()
@@ -42,15 +42,32 @@ export class Message {
   @Field(() => String, { nullable: true })
   messageText?: string;
 
-  @Column({ name: 'offer_amount', type: 'decimal', precision: 10, scale: 2, nullable: true })
+  @Column({
+    name: 'offer_amount',
+    type: 'decimal',
+    precision: 10,
+    scale: 2,
+    nullable: true,
+  })
   @Field(() => Float, { nullable: true })
   offerAmount?: number;
 
-  @Column({ name: 'offer_currency', type: 'varchar', length: 3, default: 'NIO', nullable: true })
+  @Column({
+    name: 'offer_currency',
+    type: 'varchar',
+    length: 3,
+    default: 'NIO',
+    nullable: true,
+  })
   @Field(() => String, { nullable: true })
   offerCurrency?: string;
 
-  @Column({ name: 'offer_status', type: 'enum', enum: OfferStatus, nullable: true })
+  @Column({
+    name: 'offer_status',
+    type: 'enum',
+    enum: OfferStatus,
+    nullable: true,
+  })
   @Field(() => OfferStatus, { nullable: true })
   offerStatus?: OfferStatus;
 
@@ -70,7 +87,9 @@ export class Message {
   @HideField()
   deletedAt?: Date;
 
-  @ManyToOne(() => Conversation, (conversation) => conversation.messages, { onDelete: 'CASCADE' })
+  @ManyToOne(() => Conversation, (conversation) => conversation.messages, {
+    onDelete: 'CASCADE',
+  })
   @JoinColumn({ name: 'conversation_id' })
   @Field(() => Conversation)
   conversation: Conversation;

@@ -11,7 +11,7 @@ import { SubscriptionsService } from '../services/subscriptions.service';
 import { Subscription } from '../entities/subscription.entity';
 import { SubscriptionInvoice } from '../entities/subscription-invoice.entity';
 import { User } from '../../users/entities/user.entity';
-import { SubscriptionStatus } from '../../utils/enums';
+import { SubscriptionStatus } from '../../../utils/enums';
 
 describe('SubscriptionsService', () => {
   let service: SubscriptionsService;
@@ -40,7 +40,10 @@ describe('SubscriptionsService', () => {
       providers: [
         SubscriptionsService,
         { provide: getRepositoryToken(Subscription), useValue: mockSubRepo },
-        { provide: getRepositoryToken(SubscriptionInvoice), useValue: mockInvoiceRepo },
+        {
+          provide: getRepositoryToken(SubscriptionInvoice),
+          useValue: mockInvoiceRepo,
+        },
         { provide: getRepositoryToken(User), useValue: mockUserRepo },
         { provide: EventEmitter2, useValue: mockEventEmitter },
       ],
@@ -80,7 +83,10 @@ describe('SubscriptionsService', () => {
     it('debe filtrar por status cuando se provee', async () => {
       mockSubRepo.findAndCount.mockResolvedValue([[], 0]);
 
-      await service.findAll({ ...defaultArgs, status: SubscriptionStatus.ACTIVE });
+      await service.findAll({
+        ...defaultArgs,
+        status: SubscriptionStatus.ACTIVE,
+      });
 
       expect(mockSubRepo.findAndCount).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -166,7 +172,9 @@ describe('SubscriptionsService', () => {
 
       const result = await service.create(createInput);
 
-      expect(mockUserRepo.findOne).toHaveBeenCalledWith({ where: { uuid: createInput.userUuid } });
+      expect(mockUserRepo.findOne).toHaveBeenCalledWith({
+        where: { uuid: createInput.userUuid },
+      });
       expect(mockSubRepo.create).toHaveBeenCalledWith(
         expect.objectContaining({
           stripeCustomerId: createInput.stripeCustomerId,
@@ -177,10 +185,13 @@ describe('SubscriptionsService', () => {
         }),
       );
       expect(mockSubRepo.save).toHaveBeenCalled();
-      expect(mockEventEmitter.emit).toHaveBeenCalledWith('subscription.created', {
-        uuid: 'mocked-uuid-12345',
-        status: createInput.status,
-      });
+      expect(mockEventEmitter.emit).toHaveBeenCalledWith(
+        'subscription.created',
+        {
+          uuid: 'mocked-uuid-12345',
+          status: createInput.status,
+        },
+      );
       expect(result).toEqual({ status: 'ok', uuid: 'mocked-uuid-12345' });
     });
 
@@ -202,7 +213,11 @@ describe('SubscriptionsService', () => {
     };
 
     it('debe actualizar la suscripción y emitir el evento subscription.updated', async () => {
-      const existingSub = { id: 2, uuid: 'sub-uuid-abc', status: SubscriptionStatus.ACTIVE };
+      const existingSub = {
+        id: 2,
+        uuid: 'sub-uuid-abc',
+        status: SubscriptionStatus.ACTIVE,
+      };
       mockSubRepo.findOne.mockResolvedValue(existingSub);
 
       const result = await service.update(updateInput);
@@ -211,18 +226,26 @@ describe('SubscriptionsService', () => {
         where: { uuid: 'sub-uuid-abc' },
         relations: { user: true, invoices: true },
       });
-      expect(mockSubRepo.update).toHaveBeenCalledWith({ id: 2 }, { status: SubscriptionStatus.CANCELED });
-      expect(mockEventEmitter.emit).toHaveBeenCalledWith('subscription.updated', {
-        uuid: 'sub-uuid-abc',
-        status: SubscriptionStatus.CANCELED,
-      });
+      expect(mockSubRepo.update).toHaveBeenCalledWith(
+        { id: 2 },
+        { status: SubscriptionStatus.CANCELED },
+      );
+      expect(mockEventEmitter.emit).toHaveBeenCalledWith(
+        'subscription.updated',
+        {
+          uuid: 'sub-uuid-abc',
+          status: SubscriptionStatus.CANCELED,
+        },
+      );
       expect(result).toEqual({ status: 'ok', uuid: 'sub-uuid-abc' });
     });
 
     it('debe lanzar NotFoundException si la suscripción no existe', async () => {
       mockSubRepo.findOne.mockResolvedValue(null);
 
-      await expect(service.update(updateInput)).rejects.toThrow(NotFoundException);
+      await expect(service.update(updateInput)).rejects.toThrow(
+        NotFoundException,
+      );
       expect(mockSubRepo.update).not.toHaveBeenCalled();
       expect(mockEventEmitter.emit).not.toHaveBeenCalled();
     });

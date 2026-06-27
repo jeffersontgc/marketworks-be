@@ -8,7 +8,7 @@ import {
   JoinColumn,
 } from 'typeorm';
 import { User } from '../../users/entities/user.entity';
-import { ReportReason, ReportStatus, BanStatus } from '../../utils/enums';
+import { ReportReason, ReportStatus, BanStatus } from '../../../utils/enums';
 
 @Entity({ name: 'analytics_admin_security_audits' })
 @ObjectType()
@@ -33,15 +33,30 @@ export class AnalyticsAdminSecurityAudit {
   @Field(() => Int)
   accumulatedReports: number;
 
-  @Column({ name: 'last_report_reason', type: 'enum', enum: ReportReason, nullable: true })
+  @Column({
+    name: 'last_report_reason',
+    type: 'enum',
+    enum: ReportReason,
+    nullable: true,
+  })
   @Field(() => ReportReason, { nullable: true })
   lastReportReason?: ReportReason;
 
-  @Column({ name: 'last_report_status', type: 'enum', enum: ReportStatus, nullable: true })
+  @Column({
+    name: 'last_report_status',
+    type: 'enum',
+    enum: ReportStatus,
+    nullable: true,
+  })
   @Field(() => ReportStatus, { nullable: true })
   lastReportStatus?: ReportStatus;
 
-  @Column({ name: 'current_ban_status', type: 'enum', enum: BanStatus, default: BanStatus.ACTIVE })
+  @Column({
+    name: 'current_ban_status',
+    type: 'enum',
+    enum: BanStatus,
+    default: BanStatus.ACTIVE,
+  })
   @Field(() => BanStatus)
   currentBanStatus: BanStatus;
 

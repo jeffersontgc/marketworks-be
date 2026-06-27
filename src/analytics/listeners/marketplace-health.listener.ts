@@ -8,7 +8,7 @@ import { Service } from '../../services/entities/service.entity';
 import { Conversation } from '../../conversations/entities/conversation.entity';
 import { Booking } from '../../bookings/entities/booking.entity';
 import { AnalyticsAdminMarketplaceHealth } from '../entities/analytics-admin-marketplace-health.entity';
-import { BookingStatus } from '../../utils/enums';
+import { BookingStatus } from '../../../utils/enums';
 
 @Injectable()
 export class MarketplaceHealthListener {
@@ -56,9 +56,11 @@ export class MarketplaceHealthListener {
   private async updateMarketplaceHealth(): Promise<void> {
     try {
       const totalUsers = await this.userRepo.count();
-      const totalServices = await this.serviceRepo.count({ where: { isActive: true } });
+      const totalServices = await this.serviceRepo.count({
+        where: { isActive: true },
+      });
       const totalConversations = await this.conversationRepo.count();
-      
+
       const totalBookingsPending = await this.bookingRepo.count({
         where: { status: BookingStatus.PENDING },
       });
@@ -70,9 +72,12 @@ export class MarketplaceHealthListener {
       });
 
       // La tasa de conversión es: reservas completadas / chats abiertos (conversaciones) * 100
-      const conversionRate = totalConversations > 0
-        ? Number(((totalBookingsCompleted / totalConversations) * 100).toFixed(2))
-        : 0;
+      const conversionRate =
+        totalConversations > 0
+          ? Number(
+              ((totalBookingsCompleted / totalConversations) * 100).toFixed(2),
+            )
+          : 0;
 
       // Buscar si ya existe la fila acumulada principal
       let health = await this.adminHealthRepo.findOne({
@@ -101,9 +106,14 @@ export class MarketplaceHealthListener {
       }
 
       await this.adminHealthRepo.save(health);
-      console.log('Métrica desnormalizada de Salud del Marketplace actualizada con éxito.');
+      console.log(
+        'Métrica desnormalizada de Salud del Marketplace actualizada con éxito.',
+      );
     } catch (error) {
-      console.error('Error al actualizar la salud del marketplace en Analytics:', error);
+      console.error(
+        'Error al actualizar la salud del marketplace en Analytics:',
+        error,
+      );
     }
   }
 }

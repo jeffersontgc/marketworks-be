@@ -5,7 +5,7 @@ import { AnalyticsProfessionalReputation } from '../entities/analytics-professio
 import { Review } from '../../bookings/entities/review.entity';
 import { User } from '../../users/entities/user.entity';
 import { Booking } from '../../bookings/entities/booking.entity';
-import { BookingStatus } from '../../utils/enums';
+import { BookingStatus } from '../../../utils/enums';
 
 const mockQB = {
   leftJoin: jest.fn().mockReturnThis(),
@@ -54,14 +54,19 @@ describe('ProfessionalReputationListener → analytics_professional_reputation',
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         ProfessionalReputationListener,
-        { provide: getRepositoryToken(AnalyticsProfessionalReputation), useValue: mockReputationRepo },
+        {
+          provide: getRepositoryToken(AnalyticsProfessionalReputation),
+          useValue: mockReputationRepo,
+        },
         { provide: getRepositoryToken(Review), useValue: mockReviewRepo },
         { provide: getRepositoryToken(User), useValue: mockUserRepo },
         { provide: getRepositoryToken(Booking), useValue: mockBookingRepo },
       ],
     }).compile();
 
-    listener = module.get<ProfessionalReputationListener>(ProfessionalReputationListener);
+    listener = module.get<ProfessionalReputationListener>(
+      ProfessionalReputationListener,
+    );
   });
 
   describe('handleReviewCreated (review.created)', () => {
@@ -108,7 +113,11 @@ describe('ProfessionalReputationListener → analytics_professional_reputation',
       await listener.handleReviewCreated({ professionalUuid: 'pro-uuid-3' });
 
       expect(mockReputationRepo.create).toHaveBeenCalledWith(
-        expect.objectContaining({ avgRating: 0, totalReviewsCount: 0, fiveStarCount: 0 }),
+        expect.objectContaining({
+          avgRating: 0,
+          totalReviewsCount: 0,
+          fiveStarCount: 0,
+        }),
       );
     });
   });

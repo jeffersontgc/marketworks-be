@@ -13,7 +13,7 @@ import {
 } from 'typeorm';
 import { User } from '../../users/entities/user.entity';
 import { Service } from '../../services/entities/service.entity';
-import { BookingStatus } from '../../utils/enums';
+import { BookingStatus } from '../../../utils/enums';
 import { Conversation } from '../../conversations/entities/conversation.entity';
 import { Review } from './review.entity';
 import { UserReport } from './user-report.entity';
@@ -69,7 +69,13 @@ export class Booking {
   @Field(() => Float, { nullable: true })
   longitude?: number;
 
-  @Column({ name: 'total_price', type: 'decimal', precision: 10, scale: 2, nullable: true })
+  @Column({
+    name: 'total_price',
+    type: 'decimal',
+    precision: 10,
+    scale: 2,
+    nullable: true,
+  })
   @Field(() => Float, { nullable: true })
   totalPrice?: number;
 
@@ -86,17 +92,24 @@ export class Booking {
   deletedAt?: Date;
 
   // Relaciones
-  @ManyToOne(() => User, (user) => user.clientBookings, { onDelete: 'RESTRICT' })
+  @ManyToOne(() => User, (user) => user.clientBookings, {
+    onDelete: 'RESTRICT',
+  })
   @JoinColumn({ name: 'client_id' })
   @Field(() => User)
   client: User;
 
-  @ManyToOne(() => User, (user) => user.professionalBookings, { onDelete: 'RESTRICT' })
+  @ManyToOne(() => User, (user) => user.professionalBookings, {
+    onDelete: 'RESTRICT',
+  })
   @JoinColumn({ name: 'professional_id' })
   @Field(() => User)
   professional: User;
 
-  @ManyToOne(() => Service, (service) => service.bookings, { onDelete: 'SET NULL', nullable: true })
+  @ManyToOne(() => Service, (service) => service.bookings, {
+    onDelete: 'SET NULL',
+    nullable: true,
+  })
   @JoinColumn({ name: 'service_id' })
   @Field(() => Service, { nullable: true })
   service?: Service;

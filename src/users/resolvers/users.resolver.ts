@@ -5,7 +5,7 @@ import { UsersPaginated } from '../models/users';
 import { CreateUserInput } from '../dto/create-user.input';
 import { UpdateUserInput } from '../dto/update-user.input';
 import { FetchUsersArgs } from '../dto/fetch-users.args';
-import { SuccessResponse } from '../../utils/models/success';
+import { SuccessResponse } from '../../../utils/models/success';
 
 @Resolver(() => User)
 export class UsersResolver {

@@ -1,6 +1,12 @@
 import { InputType, Field } from '@nestjs/graphql';
-import { IsEnum, IsNotEmpty, IsOptional, IsString, IsUUID } from 'class-validator';
-import { ReportReason } from '../../utils/enums';
+import {
+  IsEnum,
+  IsNotEmpty,
+  IsOptional,
+  IsString,
+  IsUUID,
+} from 'class-validator';
+import { ReportReason } from '../../../utils/enums';
 
 @InputType()
 export class CreateUserReportInput {
@@ -29,4 +35,3 @@ export class CreateUserReportInput {
   @Field(() => String, { nullable: true })
   description?: string;
 }
-
