@@ -1,10 +1,13 @@
 import { Module } from '@nestjs/common';
+import { APP_GUARD } from '@nestjs/core';
 import { ConfigModule } from '@nestjs/config';
 import { GraphQLModule } from '@nestjs/graphql';
 import { ApolloDriver, ApolloDriverConfig } from '@nestjs/apollo';
+import { ThrottlerModule, ThrottlerGuard } from '@nestjs/throttler';
 import { join } from 'path';
 import * as Joi from 'joi';
 import { EventEmitterModule } from '@nestjs/event-emitter';
+import depthLimit from 'graphql-depth-limit';
 
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
@@ -40,9 +43,9 @@ import { MetricsModule } from './metrics/metrics.module';
         POSTGRES_PASSWORD: Joi.string().required(),
         POSTGRES_DB: Joi.string().required(),
         POSTGRES_SSL: Joi.boolean().default(false),
-        JWT_SECRET: Joi.string().default('super-secret'),
+        JWT_SECRET: Joi.string().min(32).required(),
         JWT_ACCESS_EXPIRATION: Joi.string().default('15m'),
-        JWT_REFRESH_SECRET: Joi.string().default('refresh-super-secret'),
+        JWT_REFRESH_SECRET: Joi.string().min(32).required(),
         JWT_REFRESH_EXPIRATION: Joi.string().default('7d'),
         GOOGLE_CLIENT_ID: Joi.string().allow('').default(''),
         GOOGLE_CLIENT_SECRET: Joi.string().allow('').default(''),
@@ -59,7 +62,28 @@ import { MetricsModule } from './metrics/metrics.module';
       autoSchemaFile: join(process.cwd(), 'src/schema.graphql'),
       playground: process.env.GRAPHQL_PLAYGROUND === '1',
       introspection: process.env.GRAPHQL_PLAYGROUND === '1',
+      // Anti-DoS: limitar profundidad máxima de queries GraphQL a 7 niveles
+      validationRules: [depthLimit(7)],
     }),
+    // Rate Limiting Global — Anti-DDoS / Anti-Brute Force
+    // 3 perfiles: default (general) | auth (login/register) | strict (refresh)
+    ThrottlerModule.forRoot([
+      {
+        name: 'default',
+        ttl: 60_000,   // ventana de 1 minuto
+        limit: 100,    // máx 100 requests por ventana (general)
+      },
+      {
+        name: 'auth',
+        ttl: 900_000,  // ventana de 15 minutos
+        limit: 10,     // máx 10 intentos de login/registro por 15 min
+      },
+      {
+        name: 'strict',
+        ttl: 900_000,  // ventana de 15 minutos
+        limit: 5,      // máx 5 refresh token requests por 15 min
+      },
+    ]),
     DatabaseModule,
     EventEmitterModule.forRoot({ wildcard: true, delimiter: '.', maxListeners: 20 }),
     // Métricas Prometheus → Grafana
@@ -79,7 +103,14 @@ import { MetricsModule } from './metrics/metrics.module';
     FilesModule,
   ],
   controllers: [AppController],
-  providers: [AppService],
+  providers: [
+    AppService,
+    // ThrottlerGuard global: aplica rate limiting a todos los endpoints REST
+    {
+      provide: APP_GUARD,
+      useClass: ThrottlerGuard,
+    },
+  ],
 })
 export class AppModule {}
 

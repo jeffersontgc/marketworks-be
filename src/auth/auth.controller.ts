@@ -16,6 +16,7 @@ import {
   ApiBody,
   ApiBearerAuth,
 } from '@nestjs/swagger';
+import { Throttle, SkipThrottle } from '@nestjs/throttler';
 import { AuthService } from './auth.service';
 import { GoogleAuthGuard } from './guards/google-auth.guard';
 import { JwtAuthGuard } from './guards/jwt-auth.guard';
@@ -50,6 +51,8 @@ export class AuthController {
   constructor(private readonly authService: AuthService) {}
 
   // ─── Registro Local ────────────────────────────────────────────────────────
+  // Máx 10 intentos de registro por IP cada 15 minutos (Anti-Bot / Anti-Spam)
+  @Throttle({ auth: {} })
   @Post('register')
   @ApiOperation({ summary: 'Registrar un nuevo usuario de forma local' })
   @ApiBody({ type: RegisterInput })
@@ -70,6 +73,8 @@ export class AuthController {
   }
 
   // ─── Login Local ───────────────────────────────────────────────────────────
+  // Máx 10 intentos de login por IP cada 15 minutos (Anti-Brute Force)
+  @Throttle({ auth: {} })
   @Post('login')
   @ApiOperation({ summary: 'Iniciar sesión con correo y contraseña' })
   @ApiBody({ type: LoginInput })
@@ -89,6 +94,8 @@ export class AuthController {
   }
 
   // ─── Refresh Token ─────────────────────────────────────────────────────────
+  // Máx 5 renovaciones de token por IP cada 15 minutos (Anti-token-farming)
+  @Throttle({ strict: {} })
   @Post('refresh-token')
   @ApiOperation({
     summary: 'Renovar el access token usando el refresh token almacenado en la cookie HTTP-only',
@@ -141,6 +148,8 @@ export class AuthController {
   }
 
   // ─── Google OAuth 2.0 ──────────────────────────────────────────────────────
+  // Excluimos el throttle en los callbacks de OAuth (Google los gestiona)
+  @SkipThrottle()
   // Redirige al usuario a la pantalla de consentimiento de Google
   @Get('google')
   @UseGuards(GoogleAuthGuard)
@@ -151,6 +160,7 @@ export class AuthController {
   }
 
   // Google redirige aquí después del consentimiento
+  @SkipThrottle()
   @Get('google/callback')
   @UseGuards(GoogleAuthGuard)
   @ApiOperation({ summary: 'Callback de Google OAuth 2.0' })
