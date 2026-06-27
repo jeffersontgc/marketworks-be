@@ -1,0 +1,50 @@
+import { Resolver, Query, Mutation, Args } from '@nestjs/graphql';
+import { Booking } from '../entities/booking.entity';
+import { BookingsService } from '../services/bookings.service';
+import { BookingsPaginated } from '../models/bookings';
+import { CreateBookingInput } from '../dto/create-booking.input';
+import { UpdateBookingInput } from '../dto/update-booking.input';
+import { FetchBookingsArgs } from '../dto/fetch-bookings.args';
+import { CreateReviewInput } from '../dto/create-review.input';
+import { CreateUserReportInput } from '../dto/create-user-report.input';
+import { SuccessResponse } from '../../utils/models/success';
+
+@Resolver(() => Booking)
+export class BookingsResolver {
+  constructor(private readonly bookingsService: BookingsService) {}
+
+  @Query(() => BookingsPaginated, { name: 'bookings' })
+  findAll(@Args() args: FetchBookingsArgs) {
+    return this.bookingsService.findAll(args);
+  }
+
+  @Query(() => Booking, { name: 'booking' })
+  findOne(@Args('uuid', { type: () => String }) uuid: string) {
+    return this.bookingsService.findOne(uuid);
+  }
+
+  @Mutation(() => SuccessResponse)
+  createBooking(@Args('input') input: CreateBookingInput) {
+    return this.bookingsService.create(input);
+  }
+
+  @Mutation(() => SuccessResponse)
+  updateBooking(@Args('input') input: UpdateBookingInput) {
+    return this.bookingsService.update(input);
+  }
+
+  @Mutation(() => SuccessResponse)
+  removeBooking(@Args('uuid', { type: () => String }) uuid: string) {
+    return this.bookingsService.remove(uuid);
+  }
+
+  @Mutation(() => SuccessResponse)
+  createReview(@Args('input') input: CreateReviewInput) {
+    return this.bookingsService.createReview(input);
+  }
+
+  @Mutation(() => SuccessResponse)
+  createUserReport(@Args('input') input: CreateUserReportInput) {
+    return this.bookingsService.createReport(input);
+  }
+}

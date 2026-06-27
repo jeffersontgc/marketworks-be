@@ -1,0 +1,78 @@
+import { ObjectType, Field, HideField, Float } from '@nestjs/graphql';
+import {
+  Entity,
+  PrimaryGeneratedColumn,
+  Column,
+  CreateDateColumn,
+  UpdateDateColumn,
+  DeleteDateColumn,
+  ManyToOne,
+  OneToMany,
+  JoinColumn,
+} from 'typeorm';
+import { User } from '../../users/entities/user.entity';
+import { Booking } from '../../bookings/entities/booking.entity';
+
+@Entity({ name: 'services' })
+@ObjectType()
+export class Service {
+  @PrimaryGeneratedColumn({ type: 'bigint' })
+  @HideField()
+  id: number;
+
+  @Column({ type: 'uuid', unique: true, default: () => 'gen_random_uuid()' })
+  @Field(() => String)
+  uuid: string;
+
+  @Column({ name: 'professional_id', type: 'bigint' })
+  @HideField()
+  professionalId: number;
+
+  @Column({ type: 'varchar', length: 255 })
+  @Field(() => String)
+  title: string;
+
+  @Column({ type: 'text' })
+  @Field(() => String)
+  description: string;
+
+  @Column({ name: 'icon_url', type: 'varchar', length: 512, nullable: true })
+  @Field(() => String, { nullable: true })
+  iconUrl?: string;
+
+  @Column({ name: 'price_type', type: 'varchar', length: 50 })
+  @Field(() => String)
+  priceType: string;
+
+  @Column({ name: 'base_price', type: 'decimal', precision: 10, scale: 2, nullable: true })
+  @Field(() => Float, { nullable: true })
+  basePrice?: number;
+
+  @Column({ type: 'varchar', length: 3, default: 'NIO' })
+  @Field(() => String)
+  currency: string;
+
+  @Column({ name: 'is_active', type: 'boolean', default: true })
+  @Field(() => Boolean)
+  isActive: boolean;
+
+  @CreateDateColumn({ name: 'createdAt', type: 'timestamp' })
+  @Field(() => Date)
+  createdAt: Date;
+
+  @UpdateDateColumn({ name: 'updatedAt', type: 'timestamp' })
+  @Field(() => Date)
+  updatedAt: Date;
+
+  @DeleteDateColumn({ name: 'deletedAt', type: 'timestamp', nullable: true })
+  @HideField()
+  deletedAt?: Date;
+
+  @ManyToOne(() => User, (user) => user.services, { onDelete: 'CASCADE' })
+  @JoinColumn({ name: 'professional_id' })
+  @Field(() => User)
+  professional: User;
+
+  @OneToMany(() => Booking, (booking) => booking.service)
+  bookings?: Booking[];
+}

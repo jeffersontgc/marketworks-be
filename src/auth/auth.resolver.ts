@@ -1,0 +1,89 @@
+import { Resolver, Mutation, Query, Args, Context } from '@nestjs/graphql';
+import { UseGuards } from '@nestjs/common';
+import { Response, Request } from 'express';
+
+import { AuthService } from './auth.service';
+import { RegisterInput } from './dto/register.input';
+import { LoginInput } from './dto/login.input';
+import { AuthResponse } from './models/auth-response.model';
+import { GqlAuthGuard } from './guards/gql-auth.guard';
+import { CurrentUser } from './decorators/current-user.decorator';
+import { User } from '../users/entities/user.entity';
+import { SuccessResponse } from '../utils/models/success';
+import { JwtPayload } from './strategies/jwt.strategy';
+
+const REFRESH_COOKIE = 'mw_refresh_token';
+const COOKIE_OPTIONS = {
+  httpOnly: true,
+  secure: process.env.NODE_ENV === 'production',
+  sameSite: 'lax' as const,
+  path: '/',
+  maxAge: 7 * 24 * 60 * 60 * 1000, // 7 días
+};
+
+@Resolver()
+export class AuthResolver {
+  constructor(private readonly authService: AuthService) {}
+
+  // ─── Registro ──────────────────────────────────────────────────────────────
+
+  @Mutation(() => AuthResponse)
+  async register(
+    @Args('input') input: RegisterInput,
+    @Context() ctx: { res: Response },
+  ): Promise<AuthResponse> {
+    const result = await this.authService.register(input);
+    this.setRefreshCookie(ctx.res, result.user);
+    return result;
+  }
+
+  // ─── Login local ───────────────────────────────────────────────────────────
+
+  @Mutation(() => AuthResponse)
+  async login(
+    @Args('input') input: LoginInput,
+    @Context() ctx: { res: Response },
+  ): Promise<AuthResponse> {
+    const result = await this.authService.login(input);
+    this.setRefreshCookie(ctx.res, result.user);
+    return result;
+  }
+
+  // ─── Refresh Token ─────────────────────────────────────────────────────────
+
+  @Mutation(() => AuthResponse)
+  async refreshToken(
+    @Context() ctx: { req: Request; res: Response },
+  ): Promise<AuthResponse> {
+    const token = ctx.req.cookies?.[REFRESH_COOKIE];
+    if (!token) {
+      throw new Error('No se encontró el refresh token');
+    }
+    const result = await this.authService.refreshTokens(token);
+    this.setRefreshCookie(ctx.res, result.user);
+    return result;
+  }
+
+  // ─── Logout ────────────────────────────────────────────────────────────────
+
+  @Mutation(() => SuccessResponse)
+  async logout(@Context() ctx: { res: Response }): Promise<SuccessResponse> {
+    ctx.res.clearCookie(REFRESH_COOKIE, { path: '/' });
+    return { status: 'ok', message: 'Sesión cerrada correctamente' };
+  }
+
+  // ─── Me (query protegida) ──────────────────────────────────────────────────
+
+  @Query(() => User)
+  @UseGuards(GqlAuthGuard)
+  async me(@CurrentUser() user: JwtPayload): Promise<User> {
+    return this.authService.usersService.findOne(user.uuid);
+  }
+
+  // ─── Helper ────────────────────────────────────────────────────────────────
+
+  private setRefreshCookie(res: Response, user: User): void {
+    const refreshToken = this.authService.generateRefreshToken(user);
+    res.cookie(REFRESH_COOKIE, refreshToken, COOKIE_OPTIONS);
+  }
+}

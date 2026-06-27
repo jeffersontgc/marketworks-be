@@ -1,0 +1,75 @@
+import { ObjectType, Field, HideField } from '@nestjs/graphql';
+import {
+  Entity,
+  PrimaryGeneratedColumn,
+  Column,
+  CreateDateColumn,
+  UpdateDateColumn,
+  DeleteDateColumn,
+  ManyToOne,
+  OneToOne,
+  OneToMany,
+  JoinColumn,
+} from 'typeorm';
+import { User } from '../../users/entities/user.entity';
+import { Booking } from '../../bookings/entities/booking.entity';
+import { Message } from './message.entity';
+
+@Entity({ name: 'conversations' })
+@ObjectType()
+export class Conversation {
+  @PrimaryGeneratedColumn({ type: 'bigint' })
+  @HideField()
+  id: number;
+
+  @Column({ type: 'uuid', unique: true, default: () => 'gen_random_uuid()' })
+  @Field(() => String)
+  uuid: string;
+
+  @Column({ name: 'client_id', type: 'bigint' })
+  @HideField()
+  clientId: number;
+
+  @Column({ name: 'professional_id', type: 'bigint' })
+  @HideField()
+  professionalId: number;
+
+  @Column({ name: 'booking_id', type: 'bigint', unique: true })
+  @HideField()
+  bookingId: number;
+
+  @Column({ name: 'is_closed', type: 'boolean', default: false })
+  @Field(() => Boolean)
+  isClosed: boolean;
+
+  @CreateDateColumn({ name: 'createdAt', type: 'timestamp' })
+  @Field(() => Date)
+  createdAt: Date;
+
+  @UpdateDateColumn({ name: 'updatedAt', type: 'timestamp' })
+  @Field(() => Date)
+  updatedAt: Date;
+
+  @DeleteDateColumn({ name: 'deletedAt', type: 'timestamp', nullable: true })
+  @HideField()
+  deletedAt?: Date;
+
+  @ManyToOne(() => User, (user) => user.clientConversations, { onDelete: 'RESTRICT' })
+  @JoinColumn({ name: 'client_id' })
+  @Field(() => User)
+  client: User;
+
+  @ManyToOne(() => User, (user) => user.professionalConversations, { onDelete: 'RESTRICT' })
+  @JoinColumn({ name: 'professional_id' })
+  @Field(() => User)
+  professional: User;
+
+  @OneToOne(() => Booking, (booking) => booking.conversation, { onDelete: 'CASCADE' })
+  @JoinColumn({ name: 'booking_id' })
+  @Field(() => Booking)
+  booking: Booking;
+
+  @OneToMany(() => Message, (message) => message.conversation)
+  @Field(() => [Message], { nullable: 'items' })
+  messages?: Message[];
+}

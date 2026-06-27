@@ -1,0 +1,33 @@
+import { Resolver, Query, Mutation, Args } from '@nestjs/graphql';
+import { Conversation } from '../entities/conversation.entity';
+import { ConversationsService } from '../services/conversations.service';
+import { ConversationsPaginated } from '../models/conversations';
+import { CreateConversationInput } from '../dto/create-conversation.input';
+import { CreateMessageInput } from '../dto/create-message.input';
+import { FetchConversationsArgs } from '../dto/fetch-conversations.args';
+import { SuccessResponse } from '../../utils/models/success';
+
+@Resolver(() => Conversation)
+export class ConversationsResolver {
+  constructor(private readonly conversationsService: ConversationsService) {}
+
+  @Query(() => ConversationsPaginated, { name: 'conversations' })
+  findAll(@Args() args: FetchConversationsArgs) {
+    return this.conversationsService.findAll(args);
+  }
+
+  @Query(() => Conversation, { name: 'conversation' })
+  findOne(@Args('uuid', { type: () => String }) uuid: string) {
+    return this.conversationsService.findOne(uuid);
+  }
+
+  @Mutation(() => SuccessResponse)
+  createConversation(@Args('input') input: CreateConversationInput) {
+    return this.conversationsService.create(input);
+  }
+
+  @Mutation(() => SuccessResponse)
+  sendMessage(@Args('input') input: CreateMessageInput) {
+    return this.conversationsService.sendMessage(input);
+  }
+}

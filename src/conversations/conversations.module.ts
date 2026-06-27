@@ -1,0 +1,20 @@
+import { Module } from '@nestjs/common';
+import { TypeOrmModule } from '@nestjs/typeorm';
+import { Conversation } from './entities/conversation.entity';
+import { Message } from './entities/message.entity';
+import { MessageFile } from './entities/message-file.entity';
+import { ConversationsService } from './services/conversations.service';
+import { ConversationsResolver } from './resolvers/conversations.resolver';
+import { UsersModule } from '../users/users.module';
+import { BookingsModule } from '../bookings/bookings.module';
+
+@Module({
+  imports: [
+    TypeOrmModule.forFeature([Conversation, Message, MessageFile]),
+    UsersModule,
+    BookingsModule,
+  ],
+  providers: [ConversationsService, ConversationsResolver],
+  exports: [TypeOrmModule, ConversationsService],
+})
+export class ConversationsModule {}

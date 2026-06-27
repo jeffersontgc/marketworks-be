@@ -1,0 +1,68 @@
+import { registerEnumType } from '@nestjs/graphql';
+
+export enum BanStatus {
+  ACTIVE = 'ACTIVE',
+  TEMPORARY = 'TEMPORARY',
+  PERMANENT = 'PERMANENT',
+}
+
+export enum BookingStatus {
+  PENDING = 'PENDING',
+  ACCEPTED = 'ACCEPTED',
+  IN_PROGRESS = 'IN_PROGRESS',
+  CANCELLED = 'CANCELLED',
+  COMPLETED = 'COMPLETED',
+}
+
+export enum MessageType {
+  TEXT = 'TEXT',
+  OFFER = 'OFFER',
+}
+
+export enum OfferStatus {
+  PENDING = 'PENDING',
+  ACCEPTED = 'ACCEPTED',
+  REJECTED = 'REJECTED',
+  COUNTERED = 'COUNTERED',
+}
+
+export enum NotificationType {
+  MESSAGE = 'MESSAGE',
+  REVIEW = 'REVIEW',
+  SERVICE_NEW = 'SERVICE_NEW',
+}
+
+export enum ReportReason {
+  SCAM = 'SCAM',
+  NO_SHOW = 'NO_SHOW',
+  BAD_BEHAVIOR = 'BAD_BEHAVIOR',
+  POOR_WORK = 'POOR_WORK',
+  OTHER = 'OTHER',
+}
+
+export enum ReportStatus {
+  PENDING = 'PENDING',
+  INVESTIGATING = 'INVESTIGATING',
+  RESOLVED = 'RESOLVED',
+  DISMISSED = 'DISMISSED',
+}
+
+export enum SubscriptionStatus {
+  INCOMPLETE = 'incomplete',
+  INCOMPLETE_EXPIRED = 'incomplete_expired',
+  ACTIVE = 'active',
+  PAST_DOUE = 'past_due',
+  CANCELED = 'canceled',
+  UNPAID = 'unpaid',
+  TRIALING = 'trialing',
+}
+
+// Registrar los enums en el motor GraphQL
+registerEnumType(BanStatus, { name: 'BanStatus' });
+registerEnumType(BookingStatus, { name: 'BookingStatus' });
+registerEnumType(MessageType, { name: 'MessageType' });
+registerEnumType(OfferStatus, { name: 'OfferStatus' });
+registerEnumType(NotificationType, { name: 'NotificationType' });
+registerEnumType(ReportReason, { name: 'ReportReason' });
+registerEnumType(ReportStatus, { name: 'ReportStatus' });
+registerEnumType(SubscriptionStatus, { name: 'SubscriptionStatus' });

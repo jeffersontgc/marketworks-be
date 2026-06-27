@@ -1,0 +1,627 @@
+# ------------------------------------------------------
+# THIS FILE WAS AUTOMATICALLY GENERATED (DO NOT MODIFY)
+# ------------------------------------------------------
+
+schema {
+  query: Query
+  mutation: Mutation
+}
+
+type UserDoc {
+  uuid: String!
+  documentType: String!
+  fileUrl: String!
+  createdAt: DateTime!
+  updatedAt: DateTime!
+}
+
+"""
+A date-time string at UTC, such as 2019-12-03T09:54:33Z, compliant with the date-time format.
+"""
+scalar DateTime
+
+type ProfessionalCoverage {
+  uuid: String!
+  allCoverage: Boolean!
+  label: String
+  latitude: Float
+  longitude: Float
+  radiusKm: Float
+  createdAt: DateTime!
+  updatedAt: DateTime!
+}
+
+type UserNotificationSetting {
+  uuid: String!
+  allowMessages: Boolean!
+  allowReviews: Boolean!
+  allowServices: Boolean!
+  createdAt: DateTime!
+  updatedAt: DateTime!
+}
+
+type Municipality {
+  uuid: String!
+  name: String!
+  city: City!
+}
+
+type City {
+  uuid: String!
+  name: String!
+  municipalities: [Municipality]!
+}
+
+type Service {
+  uuid: String!
+  title: String!
+  description: String!
+  iconUrl: String
+  priceType: String!
+  basePrice: Float
+  currency: String!
+  isActive: Boolean!
+  createdAt: DateTime!
+  updatedAt: DateTime!
+  professional: User!
+}
+
+type MessageFile {
+  uuid: String!
+  fileUrl: String!
+  fileType: String!
+  createdAt: DateTime!
+  updatedAt: DateTime!
+}
+
+type Message {
+  uuid: String!
+  type: MessageType!
+  messageText: String
+  offerAmount: Float
+  offerCurrency: String
+  offerStatus: OfferStatus
+  isRead: Boolean!
+  createdAt: DateTime!
+  updatedAt: DateTime!
+  conversation: Conversation!
+  sender: User!
+  files: [MessageFile]!
+}
+
+enum MessageType {
+  TEXT
+  OFFER
+}
+
+enum OfferStatus {
+  PENDING
+  ACCEPTED
+  REJECTED
+  COUNTERED
+}
+
+type Conversation {
+  uuid: String!
+  isClosed: Boolean!
+  createdAt: DateTime!
+  updatedAt: DateTime!
+  client: User!
+  professional: User!
+  booking: Booking!
+  messages: [Message]!
+}
+
+type Review {
+  uuid: String!
+  rating: Int!
+  comment: String
+  replyText: String
+  replyAt: DateTime
+  createdAt: DateTime!
+  updatedAt: DateTime!
+  booking: Booking!
+  client: User!
+  professional: User!
+}
+
+type Booking {
+  uuid: String!
+  title: String!
+  status: BookingStatus!
+  description: String!
+  scheduledAt: DateTime!
+  address: String
+  latitude: Float
+  longitude: Float
+  totalPrice: Float
+  createdAt: DateTime!
+  updatedAt: DateTime!
+  client: User!
+  professional: User!
+  service: Service
+  conversation: Conversation
+  review: Review
+}
+
+enum BookingStatus {
+  PENDING
+  ACCEPTED
+  IN_PROGRESS
+  CANCELLED
+  COMPLETED
+}
+
+type Notification {
+  uuid: String!
+  type: NotificationType!
+  title: String!
+  description: String!
+  redirectUuid: String
+  isRead: Boolean!
+  createdAt: DateTime!
+  updatedAt: DateTime!
+  user: User!
+}
+
+enum NotificationType {
+  MESSAGE
+  REVIEW
+  SERVICE_NEW
+}
+
+type SubscriptionInvoice {
+  uuid: String!
+  stripeInvoiceId: String!
+  amount: Float!
+  currency: String!
+  invoicePdf: String
+  paidAt: DateTime
+  createdAt: DateTime!
+}
+
+type Subscription {
+  uuid: String!
+  stripeCustomerId: String!
+  stripeSubscriptionId: String
+  stripePriceId: String!
+  status: SubscriptionStatus!
+  currentPeriodStart: DateTime
+  currentPeriodEnd: DateTime
+  cancelAtPeriodEnd: Boolean!
+  createdAt: DateTime!
+  updatedAt: DateTime!
+  invoices: [SubscriptionInvoice]!
+}
+
+enum SubscriptionStatus {
+  INCOMPLETE
+  INCOMPLETE_EXPIRED
+  ACTIVE
+  PAST_DOUE
+  CANCELED
+  UNPAID
+  TRIALING
+}
+
+type User {
+  uuid: String!
+  firstname: String!
+  lastname: String!
+  description: String
+  phone: String
+  email: String!
+  authProvider: String!
+  pictureProfile: String
+  city: City
+  municipality: Municipality
+  address: String
+  isVerified: Boolean!
+  handlesEmergencies: Boolean!
+  isBilingual: Boolean!
+  languages: [String]
+  banType: BanStatus!
+  banUntil: DateTime
+  banReason: String
+  createdAt: DateTime!
+  updatedAt: DateTime!
+  workType: Work
+  docs: [UserDoc]!
+  coverages: [ProfessionalCoverage]!
+  notificationSettings: UserNotificationSetting
+}
+
+enum BanStatus {
+  ACTIVE
+  TEMPORARY
+  PERMANENT
+}
+
+type Work {
+  uuid: String!
+  name: String!
+  description: String
+  iconUrl: String
+  createdAt: DateTime!
+  updatedAt: DateTime!
+}
+
+type WorksPaginated {
+  data: [Work!]!
+  total: Int!
+  currentPage: Int
+  prevPage: Int
+  nextPage: Int
+  lastPage: Int
+}
+
+type SuccessResponse {
+  status: String!
+  uuid: String
+  message: String
+}
+
+type UsersPaginated {
+  data: [User!]!
+  total: Int!
+  currentPage: Int
+  prevPage: Int
+  nextPage: Int
+  lastPage: Int
+}
+
+type ServicesPaginated {
+  data: [Service!]!
+  total: Int!
+  currentPage: Int
+  prevPage: Int
+  nextPage: Int
+  lastPage: Int
+}
+
+type BookingsPaginated {
+  data: [Booking!]!
+  total: Int!
+  currentPage: Int
+  prevPage: Int
+  nextPage: Int
+  lastPage: Int
+}
+
+type ConversationsPaginated {
+  data: [Conversation!]!
+  total: Int!
+  currentPage: Int
+  prevPage: Int
+  nextPage: Int
+  lastPage: Int
+}
+
+type NotificationsPaginated {
+  data: [Notification!]!
+  total: Int!
+  currentPage: Int
+  prevPage: Int
+  nextPage: Int
+  lastPage: Int
+}
+
+type SubscriptionsPaginated {
+  data: [Subscription!]!
+  total: Int!
+  currentPage: Int
+  prevPage: Int
+  nextPage: Int
+  lastPage: Int
+}
+
+type AnalyticsAdminFinancialsKpi {
+  workName: String
+  totalRevenueNio: Float!
+  totalRevenueUsd: Float!
+  averageBookingPrice: Float!
+  totalCompletedJobs: Int!
+  lastTransactionAt: DateTime
+  updatedAt: DateTime!
+  workType: Work
+}
+
+type AnalyticsAdminSecurityAudit {
+  userFullName: String!
+  userEmail: String!
+  accumulatedReports: Int!
+  lastReportReason: ReportReason
+  lastReportStatus: ReportStatus
+  currentBanStatus: BanStatus!
+  banUntil: DateTime
+  banReason: String
+  lastIncidentAt: DateTime
+  updatedAt: DateTime!
+  user: User!
+}
+
+enum ReportReason {
+  SCAM
+  NO_SHOW
+  BAD_BEHAVIOR
+  POOR_WORK
+  OTHER
+}
+
+enum ReportStatus {
+  PENDING
+  INVESTIGATING
+  RESOLVED
+  DISMISSED
+}
+
+type AnalyticsAdminMarketplaceHealth {
+  totalRegisteredUsers: Int!
+  totalActiveServices: Int!
+  totalChatsOpened: Int!
+  totalBookingsPending: Int!
+  totalBookingsCancelled: Int!
+  totalBookingsCompleted: Int!
+  conversionRate: Float!
+  updatedAt: DateTime!
+}
+
+type AnalyticsAdminSubscriptionsKpi {
+  totalActiveSubscribers: Int!
+  totalPastDueSubscribers: Int!
+  totalCancelledSubscribers: Int!
+  monthlyRecurringRevenue: Float!
+  totalCollectedUsd: Float!
+  updatedAt: DateTime!
+}
+
+type AnalyticsProfessionalFinancial {
+  totalEarnedNio: Float!
+  totalEarnedUsd: Float!
+  monthlyCompletedJobsCount: Int!
+  jobsCompletedCount: Int!
+  jobsCancelledCount: Int!
+  lastWorkCompletedAt: DateTime
+  updatedAt: DateTime!
+  professional: User!
+}
+
+type AnalyticsProfessionalConversion {
+  chatsOpenedCount: Int!
+  offersSentCount: Int!
+  offersAcceptedCount: Int!
+  offersRejectedCount: Int!
+  chatToBookingRate: Float!
+  lastNegotiationAt: DateTime
+  updatedAt: DateTime!
+  professional: User!
+}
+
+type AnalyticsProfessionalReputation {
+  avgRating: Float!
+  totalReviewsCount: Int!
+  fiveStarCount: Int!
+  mostProfitableServiceName: String
+  updatedAt: DateTime!
+  professional: User!
+  mostProfitableService: Service
+}
+
+type AuthResponse {
+  accessToken: String!
+  user: User!
+}
+
+type Query {
+  me: User!
+  users(page: Int! = 1, take: Int! = 20, search: String, workTypeUuid: String): UsersPaginated!
+  user(uuid: String!): User!
+  cities: [City!]!
+  city(uuid: String!): City
+  municipalities(cityUuid: String!): [Municipality!]!
+  municipality(uuid: String!): Municipality
+  works(page: Int! = 1, take: Int! = 20, search: String): WorksPaginated!
+  work(uuid: String!): Work!
+  services(page: Int! = 1, take: Int! = 20, search: String, professionalUuid: String): ServicesPaginated!
+  service(uuid: String!): Service!
+  bookings(page: Int! = 1, take: Int! = 20, status: BookingStatus, clientUuid: String, professionalUuid: String): BookingsPaginated!
+  booking(uuid: String!): Booking!
+  conversations(page: Int! = 1, take: Int! = 20, userUuid: String): ConversationsPaginated!
+  conversation(uuid: String!): Conversation!
+  notifications(page: Int! = 1, take: Int! = 20, userUuid: String!, isRead: Boolean): NotificationsPaginated!
+  subscriptions(page: Int! = 1, take: Int! = 20, status: String): SubscriptionsPaginated!
+  subscription(uuid: String!): Subscription!
+  adminFinancialsKpis(startDate: String, endDate: String): [AnalyticsAdminFinancialsKpi!]!
+  adminSecurityAudits(startDate: String, endDate: String): [AnalyticsAdminSecurityAudit!]!
+  adminMarketplaceHealth(startDate: String, endDate: String): [AnalyticsAdminMarketplaceHealth!]!
+  adminSubscriptionsKpis(startDate: String, endDate: String): [AnalyticsAdminSubscriptionsKpi!]!
+  professionalFinancials(professionalUuid: String!): [AnalyticsProfessionalFinancial!]!
+  professionalConversions(professionalUuid: String!): [AnalyticsProfessionalConversion!]!
+  professionalReputation(professionalUuid: String!): [AnalyticsProfessionalReputation!]!
+}
+
+type Mutation {
+  register(input: RegisterInput!): AuthResponse!
+  login(input: LoginInput!): AuthResponse!
+  refreshToken: AuthResponse!
+  logout: SuccessResponse!
+  createUser(input: CreateUserInput!): SuccessResponse!
+  updateUser(input: UpdateUserInput!): SuccessResponse!
+  removeUser(uuid: String!): SuccessResponse!
+  createWork(input: CreateWorkInput!): SuccessResponse!
+  updateWork(input: UpdateWorkInput!): SuccessResponse!
+  removeWork(uuid: String!): SuccessResponse!
+  createService(input: CreateServiceInput!): SuccessResponse!
+  updateService(input: UpdateServiceInput!): SuccessResponse!
+  removeService(uuid: String!): SuccessResponse!
+  createBooking(input: CreateBookingInput!): SuccessResponse!
+  updateBooking(input: UpdateBookingInput!): SuccessResponse!
+  removeBooking(uuid: String!): SuccessResponse!
+  createReview(input: CreateReviewInput!): SuccessResponse!
+  createUserReport(input: CreateUserReportInput!): SuccessResponse!
+  createConversation(input: CreateConversationInput!): SuccessResponse!
+  sendMessage(input: CreateMessageInput!): SuccessResponse!
+  createNotification(input: CreateNotificationInput!): SuccessResponse!
+  markNotificationAsRead(uuid: String!): SuccessResponse!
+  markAllNotificationsAsRead(userUuid: String!): SuccessResponse!
+  createSubscription(input: CreateSubscriptionInput!): SuccessResponse!
+  updateSubscription(input: UpdateSubscriptionInput!): SuccessResponse!
+}
+
+input RegisterInput {
+  firstname: String!
+  lastname: String!
+  email: String!
+  password: String!
+  phone: String
+}
+
+input LoginInput {
+  email: String!
+  password: String!
+}
+
+input CreateUserInput {
+  firstname: String!
+  lastname: String!
+  phone: String!
+  email: String!
+  password: String!
+  profilePhoto: String
+  address: String
+  latitude: Float
+  longitude: Float
+  workTypeUuid: String
+  cityUuid: String
+  municipalityUuid: String
+}
+
+input UpdateUserInput {
+  uuid: String!
+  firstname: String
+  lastname: String
+  phone: String
+  email: String
+  profilePhoto: String
+  address: String
+  latitude: Float
+  longitude: Float
+  isVerified: Boolean
+  workTypeUuid: String
+  cityUuid: String
+  municipalityUuid: String
+}
+
+input CreateWorkInput {
+  name: String!
+  description: String
+  iconUrl: String
+}
+
+input UpdateWorkInput {
+  uuid: String!
+  name: String
+  description: String
+  iconUrl: String
+}
+
+input CreateServiceInput {
+  title: String!
+  description: String!
+  iconUrl: String
+  priceType: String!
+  basePrice: Float
+  currency: String
+  professionalUuid: String!
+}
+
+input UpdateServiceInput {
+  uuid: String!
+  title: String
+  description: String
+  iconUrl: String
+  priceType: String
+  basePrice: Float
+  currency: String
+  isActive: Boolean
+}
+
+input CreateBookingInput {
+  clientUuid: String!
+  professionalUuid: String!
+  serviceUuid: String
+  scheduledDate: DateTime!
+  address: String
+  latitude: Float
+  longitude: Float
+  totalPrice: Float!
+}
+
+input UpdateBookingInput {
+  uuid: String!
+  status: BookingStatus
+  scheduledDate: DateTime
+  address: String
+  latitude: Float
+  longitude: Float
+  totalPrice: Float
+}
+
+input CreateReviewInput {
+  bookingUuid: String!
+  clientUuid: String!
+  professionalUuid: String!
+  rating: Int!
+  comment: String
+}
+
+input CreateUserReportInput {
+  reporterUuid: String!
+  reportedUuid: String!
+  bookingUuid: String
+  reason: ReportReason!
+  description: String
+}
+
+input CreateConversationInput {
+  bookingUuid: String!
+  clientUuid: String!
+  professionalUuid: String!
+}
+
+input CreateMessageInput {
+  conversationUuid: String!
+  senderUuid: String!
+  messageType: MessageType!
+  content: String
+  offerAmount: Float
+  fileUrls: [String!]
+}
+
+input CreateNotificationInput {
+  userUuid: String!
+  title: String!
+  message: String!
+  type: NotificationType!
+  redirectUuid: String
+}
+
+input CreateSubscriptionInput {
+  userUuid: String!
+  stripeCustomerId: String!
+  stripeSubscriptionId: String!
+  stripePriceId: String!
+  status: SubscriptionStatus!
+  trialStart: DateTime
+  trialEnd: DateTime
+  currentPeriodStart: DateTime!
+  currentPeriodEnd: DateTime!
+}
+
+input UpdateSubscriptionInput {
+  uuid: String!
+  status: SubscriptionStatus
+  currentPeriodStart: DateTime
+  currentPeriodEnd: DateTime
+  canceledAt: DateTime
+}
