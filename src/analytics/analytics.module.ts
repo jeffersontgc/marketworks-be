@@ -13,11 +13,18 @@ import { UsersModule } from '../users/users.module';
 import { MarketplaceHealthListener } from './listeners/marketplace-health.listener';
 import { AdminFinancialsKpiListener } from './listeners/admin-financials-kpi.listener';
 import { AdminSecurityAuditListener } from './listeners/admin-security-audit.listener';
+import { AdminSubscriptionsKpiListener } from './listeners/admin-subscriptions-kpi.listener';
+import { ProfessionalFinancialsListener } from './listeners/professional-financials.listener';
+import { ProfessionalConversionListener } from './listeners/professional-conversion.listener';
+import { ProfessionalReputationListener } from './listeners/professional-reputation.listener';
 import { Service } from '../services/entities/service.entity';
 import { Conversation } from '../conversations/entities/conversation.entity';
 import { Booking } from '../bookings/entities/booking.entity';
 import { Work } from '../works/entities/work.entity';
 import { UserReport } from '../bookings/entities/user-report.entity';
+import { Review } from '../bookings/entities/review.entity';
+import { Subscription } from '../subscriptions/entities/subscription.entity';
+import { SubscriptionInvoice } from '../subscriptions/entities/subscription-invoice.entity';
 
 @Module({
   imports: [
@@ -34,10 +41,23 @@ import { UserReport } from '../bookings/entities/user-report.entity';
       Booking,
       Work,
       UserReport,
+      Review,
+      Subscription,
+      SubscriptionInvoice,
     ]),
     UsersModule,
   ],
-  providers: [AnalyticsService, AnalyticsResolver, MarketplaceHealthListener, AdminFinancialsKpiListener, AdminSecurityAuditListener],
+  providers: [
+    AnalyticsService,
+    AnalyticsResolver,
+    MarketplaceHealthListener,
+    AdminFinancialsKpiListener,
+    AdminSecurityAuditListener,
+    AdminSubscriptionsKpiListener,
+    ProfessionalFinancialsListener,
+    ProfessionalConversionListener,
+    ProfessionalReputationListener,
+  ],
   exports: [TypeOrmModule, AnalyticsService],
 })
 export class AnalyticsModule {}
