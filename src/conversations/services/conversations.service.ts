@@ -110,7 +110,7 @@ export class ConversationsService {
     return { status: 'ok', uuid: saved.uuid };
   }
 
-  async sendMessage(args: CreateMessageInput): Promise<SuccessResponse> {
+  async sendMessage(args: CreateMessageInput): Promise<Message> {
     const { conversationUuid, senderUuid, fileUrls, ...rest } = args;
 
     const conversation = await this.conversationRepo.findOne({
@@ -142,6 +142,18 @@ export class ConversationsService {
       await this.fileRepo.save(files);
     }
 
-    return { status: 'ok', uuid: savedMessage.uuid };
+    const fullMessage = await this.messageRepo.findOne({
+      where: { id: savedMessage.id },
+      relations: {
+        sender: true,
+        files: true,
+      },
+    });
+
+    if (!fullMessage) {
+      throw new NotFoundException('Error al recuperar el mensaje guardado');
+    }
+
+    return fullMessage;
   }
 }

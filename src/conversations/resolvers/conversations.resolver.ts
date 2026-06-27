@@ -27,7 +27,8 @@ export class ConversationsResolver {
   }
 
   @Mutation(() => SuccessResponse)
-  sendMessage(@Args('input') input: CreateMessageInput) {
-    return this.conversationsService.sendMessage(input);
+  async sendMessage(@Args('input') input: CreateMessageInput): Promise<SuccessResponse> {
+    const message = await this.conversationsService.sendMessage(input);
+    return { status: 'ok', uuid: message.uuid };
   }
 }

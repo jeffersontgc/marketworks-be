@@ -5,16 +5,19 @@ import { Message } from './entities/message.entity';
 import { MessageFile } from './entities/message-file.entity';
 import { ConversationsService } from './services/conversations.service';
 import { ConversationsResolver } from './resolvers/conversations.resolver';
+import { ConversationsGateway } from './gateways/conversations.gateway';
 import { UsersModule } from '../users/users.module';
 import { BookingsModule } from '../bookings/bookings.module';
+import { AuthModule } from '../auth/auth.module';
 
 @Module({
   imports: [
     TypeOrmModule.forFeature([Conversation, Message, MessageFile]),
     UsersModule,
     BookingsModule,
+    AuthModule,
   ],
-  providers: [ConversationsService, ConversationsResolver],
+  providers: [ConversationsService, ConversationsResolver, ConversationsGateway],
   exports: [TypeOrmModule, ConversationsService],
 })
 export class ConversationsModule {}
