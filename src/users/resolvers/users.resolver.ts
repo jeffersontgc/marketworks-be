@@ -6,18 +6,66 @@ import {
   ResolveField,
   Parent,
 } from '@nestjs/graphql';
+import { UseGuards } from '@nestjs/common';
 import { User } from '../entities/user.entity';
+import { UserDoc } from '../entities/user-doc.entity';
 import { UsersService } from '../services/users.service';
 import { UsersPaginated } from '../models/users';
 import { CreateUserInput } from '../dto/create-user.input';
 import { UpdateUserInput } from '../dto/update-user.input';
+import { UpdateMyProfileInput } from '../dto/update-my-profile.input';
+import { CreateUserDocInput } from '../dto/create-user-doc.input';
 import { FetchUsersArgs } from '../dto/fetch-users.args';
 import { SuccessResponse } from '../../utils/models/success';
 import { Subscription } from '../../subscriptions/entities/subscription.entity';
+import { GqlAuthGuard } from '../../auth/guards/gql-auth.guard';
+import { CurrentUser } from '../../auth/decorators/current-user.decorator';
+import { ValidatedUser } from '../../auth/strategies/jwt.strategy';
 
 @Resolver(() => User)
 export class UsersResolver {
   constructor(private readonly usersService: UsersService) {}
+
+  // ─── Perfil del usuario autenticado ─────────────────────────────────────────
+
+  @Mutation(() => SuccessResponse)
+  @UseGuards(GqlAuthGuard)
+  updateMyProfile(
+    @CurrentUser() user: ValidatedUser,
+    @Args('input') input: UpdateMyProfileInput,
+  ) {
+    return this.usersService.updateMyProfile(user.uuid, input);
+  }
+
+  @Mutation(() => SuccessResponse)
+  @UseGuards(GqlAuthGuard)
+  createUserDoc(
+    @CurrentUser() user: ValidatedUser,
+    @Args('input') input: CreateUserDocInput,
+  ) {
+    return this.usersService.createUserDoc(user.uuid, input);
+  }
+
+  @Mutation(() => SuccessResponse)
+  @UseGuards(GqlAuthGuard)
+  removeUserDoc(
+    @CurrentUser() user: ValidatedUser,
+    @Args('uuid', { type: () => String }) uuid: string,
+  ) {
+    return this.usersService.removeUserDoc(user.uuid, uuid);
+  }
+
+  @Mutation(() => SuccessResponse)
+  @UseGuards(GqlAuthGuard)
+  requestVerification(@CurrentUser() user: ValidatedUser) {
+    return this.usersService.requestVerification(user.uuid);
+  }
+
+  @Query(() => [UserDoc], { name: 'myDocuments' })
+  @UseGuards(GqlAuthGuard)
+  myDocuments(@CurrentUser() user: ValidatedUser) {
+    return this.usersService.getMyDocuments(user.uuid);
+  }
 
   // Suscripción del usuario (null si no tiene). Permite a `me` saber si es Pro.
   @ResolveField(() => Subscription, { name: 'subscription', nullable: true })

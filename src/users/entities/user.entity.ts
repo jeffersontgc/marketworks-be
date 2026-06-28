@@ -15,7 +15,7 @@ import {
 } from 'typeorm';
 
 import { Work } from '../../works/entities/work.entity';
-import { BanStatus } from '../../utils/enums';
+import { BanStatus, VerificationStatus } from '../../utils/enums';
 import { UserDoc } from './user-doc.entity';
 import { ProfessionalCoverage } from './professional-coverage.entity';
 import { UserNotificationSetting } from './user-notification-setting.entity';
@@ -126,6 +126,16 @@ export class User {
   @Column({ name: 'is_verified', type: 'boolean', default: false })
   @Field(() => Boolean)
   isVerified: boolean;
+
+  @ApiProperty({ description: 'Estado de la solicitud de verificación', enum: VerificationStatus })
+  @Column({
+    name: 'verification_status',
+    type: 'enum',
+    enum: VerificationStatus,
+    default: VerificationStatus.UNVERIFIED,
+  })
+  @Field(() => VerificationStatus)
+  verificationStatus: VerificationStatus;
 
   @Column({ name: 'handles_emergencies', type: 'boolean', default: false })
   @Field(() => Boolean)

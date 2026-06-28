@@ -1,4 +1,9 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  Injectable,
+  NotFoundException,
+  ForbiddenException,
+  BadRequestException,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, ILike } from 'typeorm';
 import * as bcrypt from 'bcrypt';
@@ -6,11 +11,14 @@ import { v4 as uuidv4 } from 'uuid';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 
 import { User } from '../entities/user.entity';
+import { UserDoc } from '../entities/user-doc.entity';
 import { CreateUserInput } from '../dto/create-user.input';
 import { UpdateUserInput } from '../dto/update-user.input';
+import { UpdateMyProfileInput } from '../dto/update-my-profile.input';
+import { CreateUserDocInput } from '../dto/create-user-doc.input';
 import { FetchUsersArgs } from '../dto/fetch-users.args';
 import { SuccessResponse } from '../../utils/models/success';
-import { BanStatus } from '../../utils/enums';
+import { BanStatus, SubscriptionStatus, VerificationStatus } from '../../utils/enums';
 import { City } from '../../cities/entities/city.entity';
 import { Municipality } from '../../municipalities/entities/municipality.entity';
 import { Work } from '../../works/entities/work.entity';
@@ -32,6 +40,8 @@ export class UsersService {
     private readonly roleRepo: Repository<Role>,
     @InjectRepository(Subscription)
     private readonly subscriptionRepo: Repository<Subscription>,
+    @InjectRepository(UserDoc)
+    private readonly userDocRepo: Repository<UserDoc>,
     private readonly eventEmitter: EventEmitter2,
   ) {}
 
@@ -187,6 +197,119 @@ export class UsersService {
     }
 
     return { status: 'ok', uuid };
+  }
+
+  // ──────────────────────────────────────────────────────────────────────────
+  // Perfil del usuario autenticado
+  // ──────────────────────────────────────────────────────────────────────────
+
+  /** El usuario autenticado edita su propio perfil. */
+  async updateMyProfile(
+    userUuid: string,
+    input: UpdateMyProfileInput,
+  ): Promise<SuccessResponse> {
+    const { workTypeUuid, cityUuid, municipalityUuid, profilePhoto, ...rest } =
+      input;
+    const user = await this.findOne(userUuid);
+
+    if (workTypeUuid !== undefined) {
+      user.workType =
+        (await this.workRepo.findOne({ where: { uuid: workTypeUuid } })) ??
+        undefined;
+    }
+    if (cityUuid !== undefined) {
+      user.city =
+        (await this.cityRepo.findOne({ where: { uuid: cityUuid } })) ??
+        undefined;
+    }
+    if (municipalityUuid !== undefined) {
+      user.municipality =
+        (await this.municipalityRepo.findOne({
+          where: { uuid: municipalityUuid },
+        })) ?? undefined;
+    }
+    if (profilePhoto !== undefined) {
+      user.pictureProfile = profilePhoto;
+    }
+
+    Object.assign(user, rest);
+    await this.userRepo.save(user);
+    return { status: 'ok', uuid: userUuid };
+  }
+
+  /** Documentos del profesional autenticado (query independiente de `me`). */
+  async getMyDocuments(userUuid: string): Promise<UserDoc[]> {
+    const user = await this.userRepo.findOne({ where: { uuid: userUuid } });
+    if (!user) throw new NotFoundException(`User ${userUuid} no encontrado`);
+
+    return this.userDocRepo.find({
+      where: { userId: user.id },
+      order: { createdAt: 'DESC' },
+    });
+  }
+
+  /** Registra un documento del profesional. Exclusivo del plan Pro. */
+  async createUserDoc(
+    userUuid: string,
+    input: CreateUserDocInput,
+  ): Promise<SuccessResponse> {
+    const user = await this.userRepo.findOne({ where: { uuid: userUuid } });
+    if (!user) throw new NotFoundException(`User ${userUuid} no encontrado`);
+
+    const subscription = await this.getSubscriptionForUser(user.id);
+    const isPro =
+      !!subscription &&
+      [SubscriptionStatus.ACTIVE, SubscriptionStatus.TRIALING].includes(
+        subscription.status,
+      );
+    if (!isPro) {
+      throw new ForbiddenException(
+        'La subida de documentos es una función exclusiva del plan Pro.',
+      );
+    }
+
+    const doc = this.userDocRepo.create({
+      uuid: uuidv4(),
+      userId: user.id,
+      documentType: input.documentType,
+      fileUrl: input.fileUrl,
+    });
+    const saved = await this.userDocRepo.save(doc);
+    return { status: 'ok', uuid: saved.uuid };
+  }
+
+  /** Elimina un documento del profesional autenticado. */
+  async removeUserDoc(
+    userUuid: string,
+    docUuid: string,
+  ): Promise<SuccessResponse> {
+    const user = await this.userRepo.findOne({ where: { uuid: userUuid } });
+    if (!user) throw new NotFoundException(`User ${userUuid} no encontrado`);
+
+    const doc = await this.userDocRepo.findOne({
+      where: { uuid: docUuid, userId: user.id },
+    });
+    if (!doc) throw new NotFoundException(`Documento ${docUuid} no encontrado`);
+
+    await this.userDocRepo.softRemove(doc);
+    return { status: 'ok', uuid: docUuid };
+  }
+
+  /** El profesional solicita la verificación de su cuenta (queda PENDING). */
+  async requestVerification(userUuid: string): Promise<SuccessResponse> {
+    const user = await this.userRepo.findOne({ where: { uuid: userUuid } });
+    if (!user) throw new NotFoundException(`User ${userUuid} no encontrado`);
+
+    if (
+      user.isVerified ||
+      user.verificationStatus === VerificationStatus.VERIFIED
+    ) {
+      throw new BadRequestException('Tu cuenta ya está verificada.');
+    }
+
+    user.verificationStatus = VerificationStatus.PENDING;
+    await this.userRepo.save(user);
+    return { status: 'ok', uuid: userUuid };
   }
 
   async findByUuid(uuid: string): Promise<User | null> {

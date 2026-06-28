@@ -230,6 +230,7 @@ type User {
   municipality: Municipality
   address: String
   isVerified: Boolean!
+  verificationStatus: VerificationStatus!
   handlesEmergencies: Boolean!
   isBilingual: Boolean!
   languages: [String]
@@ -245,6 +246,13 @@ type User {
   coverages: [ProfessionalCoverage]!
   notificationSettings: UserNotificationSetting
   subscription: Subscription
+}
+
+enum VerificationStatus {
+  UNVERIFIED
+  PENDING
+  VERIFIED
+  REJECTED
 }
 
 enum BanStatus {
@@ -434,6 +442,7 @@ type AnalyticsProfessionalReputation {
 
 type Query {
   me: User!
+  myDocuments: [UserDoc!]!
   users(page: Int! = 1, take: Int! = 20, search: String, workTypeUuid: String): UsersPaginated!
   user(uuid: String!): User!
   cities: [City!]!
@@ -467,6 +476,10 @@ type Mutation {
   login(input: LoginInput!): AuthResponse!
   refreshToken: AuthResponse!
   logout: SuccessResponse!
+  updateMyProfile(input: UpdateMyProfileInput!): SuccessResponse!
+  createUserDoc(input: CreateUserDocInput!): SuccessResponse!
+  removeUserDoc(uuid: String!): SuccessResponse!
+  requestVerification: SuccessResponse!
   createUser(input: CreateUserInput!): SuccessResponse!
   updateUser(input: UpdateUserInput!): SuccessResponse!
   removeUser(uuid: String!): SuccessResponse!
@@ -503,6 +516,26 @@ input RegisterInput {
 input LoginInput {
   email: String!
   password: String!
+}
+
+input UpdateMyProfileInput {
+  firstname: String
+  lastname: String
+  phone: String
+  description: String
+  profilePhoto: String
+  address: String
+  handlesEmergencies: Boolean
+  isBilingual: Boolean
+  languages: [String!]
+  workTypeUuid: String
+  cityUuid: String
+  municipalityUuid: String
+}
+
+input CreateUserDocInput {
+  documentType: String!
+  fileUrl: String!
 }
 
 input CreateUserInput {
