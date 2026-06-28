@@ -13,6 +13,7 @@ import { CreateConversationInput } from '../dto/create-conversation.input';
 import { CreateMessageInput } from '../dto/create-message.input';
 import { FetchConversationsArgs } from '../dto/fetch-conversations.args';
 import { SuccessResponse } from '../../utils/models/success';
+import { MessageType, OfferStatus } from '../../utils/enums';
 
 @Injectable()
 export class ConversationsService {
@@ -111,7 +112,8 @@ export class ConversationsService {
   }
 
   async sendMessage(args: CreateMessageInput): Promise<Message> {
-    const { conversationUuid, senderUuid, fileUrls, ...rest } = args;
+    const { conversationUuid, senderUuid, files, messageType, content, offerAmount } =
+      args;
 
     const conversation = await this.conversationRepo.findOne({
       where: { uuid: conversationUuid },
@@ -122,24 +124,42 @@ export class ConversationsService {
     const sender = await this.userRepo.findOne({ where: { uuid: senderUuid } });
     if (!sender) throw new NotFoundException(`Emisor ${senderUuid} no existe`);
 
+    const isOffer = messageType === MessageType.OFFER;
+
+    // Al enviar una nueva oferta, las ofertas previas pendientes pasan a CONTRAOFERTADAS.
+    if (isOffer) {
+      await this.messageRepo.update(
+        {
+          conversationId: conversation.id,
+          type: MessageType.OFFER,
+          offerStatus: OfferStatus.PENDING,
+        },
+        { offerStatus: OfferStatus.COUNTERED },
+      );
+    }
+
     const message = this.messageRepo.create({
-      ...rest,
       uuid: uuidv4(),
       conversation,
       sender,
+      type: messageType,
+      messageText: content ?? null,
+      offerAmount: isOffer ? offerAmount : null,
+      offerStatus: isOffer ? OfferStatus.PENDING : null,
     });
 
     const savedMessage = await this.messageRepo.save(message);
 
-    if (fileUrls && fileUrls.length > 0) {
-      const files = fileUrls.map((url) =>
+    if (files && files.length > 0) {
+      const fileEntities = files.map((f) =>
         this.fileRepo.create({
           uuid: uuidv4(),
-          fileUrl: url,
+          fileUrl: f.url,
+          fileType: f.type,
           message: savedMessage,
         }),
       );
-      await this.fileRepo.save(files);
+      await this.fileRepo.save(fileEntities);
     }
 
     const fullMessage = await this.messageRepo.findOne({
@@ -155,5 +175,67 @@ export class ConversationsService {
     }
 
     return fullMessage;
+  }
+
+  /** Marca como leídos los mensajes de la conversación que NO envió el usuario. */
+  async markConversationAsRead(
+    conversationUuid: string,
+    userUuid: string,
+  ): Promise<SuccessResponse> {
+    const conversation = await this.conversationRepo.findOne({
+      where: { uuid: conversationUuid },
+    });
+    if (!conversation)
+      throw new NotFoundException(`Conversación ${conversationUuid} no existe`);
+
+    const user = await this.userRepo.findOne({ where: { uuid: userUuid } });
+    if (!user) throw new NotFoundException(`Usuario ${userUuid} no existe`);
+
+    await this.messageRepo
+      .createQueryBuilder()
+      .update(Message)
+      .set({ isRead: true })
+      .where('conversation_id = :cid', { cid: conversation.id })
+      .andWhere('sender_id != :uid', { uid: user.id })
+      .andWhere('is_read = false')
+      .execute();
+
+    return { status: 'ok', uuid: conversation.uuid };
+  }
+
+  /**
+   * Acepta o rechaza una oferta. Al aceptar, fija el precio del trabajo
+   * (booking.totalPrice) con el monto de la oferta.
+   */
+  async respondToOffer(
+    messageUuid: string,
+    userUuid: string,
+    accept: boolean,
+  ): Promise<SuccessResponse> {
+    const message = await this.messageRepo.findOne({
+      where: { uuid: messageUuid },
+      relations: { conversation: { booking: true }, sender: true },
+    });
+    if (!message) throw new NotFoundException(`Mensaje ${messageUuid} no existe`);
+    if (message.type !== MessageType.OFFER)
+      throw new NotFoundException('El mensaje no es una oferta');
+
+    const user = await this.userRepo.findOne({ where: { uuid: userUuid } });
+    if (!user) throw new NotFoundException(`Usuario ${userUuid} no existe`);
+
+    // No puedes responder tu propia oferta.
+    if (message.sender.id === user.id)
+      throw new NotFoundException('No puedes responder tu propia oferta');
+
+    message.offerStatus = accept ? OfferStatus.ACCEPTED : OfferStatus.REJECTED;
+    await this.messageRepo.save(message);
+
+    if (accept && message.offerAmount != null && message.conversation.booking) {
+      const booking = message.conversation.booking;
+      booking.totalPrice = message.offerAmount;
+      await this.bookingRepo.save(booking);
+    }
+
+    return { status: 'ok', uuid: message.uuid };
   }
 }

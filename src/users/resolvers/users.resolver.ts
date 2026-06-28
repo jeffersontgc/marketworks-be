@@ -5,6 +5,7 @@ import {
   Args,
   ResolveField,
   Parent,
+  Int,
 } from '@nestjs/graphql';
 import { UseGuards } from '@nestjs/common';
 import { User } from '../entities/user.entity';
@@ -71,6 +72,18 @@ export class UsersResolver {
   @ResolveField(() => Subscription, { name: 'subscription', nullable: true })
   subscription(@Parent() user: User) {
     return this.usersService.getSubscriptionForUser(user.id);
+  }
+
+  // Conteo de notificaciones sin leer (valor directo en `me`).
+  @ResolveField(() => Int, { name: 'unreadNotifications' })
+  unreadNotifications(@Parent() user: User) {
+    return this.usersService.getUnreadNotificationsCount(user.id);
+  }
+
+  // Conteo de mensajes sin leer (valor directo en `me`).
+  @ResolveField(() => Int, { name: 'unreadMessages' })
+  unreadMessages(@Parent() user: User) {
+    return this.usersService.getUnreadMessagesCount(user.id);
   }
 
   @Query(() => UsersPaginated, { name: 'users' })

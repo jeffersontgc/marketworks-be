@@ -31,4 +31,28 @@ export class ConversationsResolver {
     const message = await this.conversationsService.sendMessage(input);
     return { status: 'ok', uuid: message.uuid };
   }
+
+  @Mutation(() => SuccessResponse)
+  markConversationAsRead(
+    @Args('conversationUuid', { type: () => String }) conversationUuid: string,
+    @Args('userUuid', { type: () => String }) userUuid: string,
+  ) {
+    return this.conversationsService.markConversationAsRead(
+      conversationUuid,
+      userUuid,
+    );
+  }
+
+  @Mutation(() => SuccessResponse)
+  respondToOffer(
+    @Args('messageUuid', { type: () => String }) messageUuid: string,
+    @Args('userUuid', { type: () => String }) userUuid: string,
+    @Args('accept', { type: () => Boolean }) accept: boolean,
+  ) {
+    return this.conversationsService.respondToOffer(
+      messageUuid,
+      userUuid,
+      accept,
+    );
+  }
 }

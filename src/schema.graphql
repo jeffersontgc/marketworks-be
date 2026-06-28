@@ -246,6 +246,8 @@ type User {
   coverages: [ProfessionalCoverage]!
   notificationSettings: UserNotificationSetting
   subscription: Subscription
+  unreadNotifications: Int!
+  unreadMessages: Int!
 }
 
 enum VerificationStatus {
@@ -440,6 +442,15 @@ type AnalyticsProfessionalReputation {
   mostProfitableService: Service
 }
 
+type AnalyticsProfessionalMonthly {
+  year: Int!
+  month: Int!
+  earnedNio: Float!
+  jobsCompletedCount: Int!
+  updatedAt: DateTime!
+  professional: User!
+}
+
 type Query {
   me: User!
   myDocuments: [UserDoc!]!
@@ -468,6 +479,7 @@ type Query {
   professionalFinancials(professionalUuid: String!): [AnalyticsProfessionalFinancial!]!
   professionalConversions(professionalUuid: String!): [AnalyticsProfessionalConversion!]!
   professionalReputation(professionalUuid: String!): [AnalyticsProfessionalReputation!]!
+  professionalMonthlyTrend(professionalUuid: String!): [AnalyticsProfessionalMonthly!]!
 }
 
 type Mutation {
@@ -496,6 +508,8 @@ type Mutation {
   createUserReport(input: CreateUserReportInput!): SuccessResponse!
   createConversation(input: CreateConversationInput!): SuccessResponse!
   sendMessage(input: CreateMessageInput!): SuccessResponse!
+  markConversationAsRead(conversationUuid: String!, userUuid: String!): SuccessResponse!
+  respondToOffer(messageUuid: String!, userUuid: String!, accept: Boolean!): SuccessResponse!
   createNotification(input: CreateNotificationInput!): SuccessResponse!
   markNotificationAsRead(uuid: String!): SuccessResponse!
   markAllNotificationsAsRead(userUuid: String!): SuccessResponse!
@@ -654,7 +668,12 @@ input CreateMessageInput {
   messageType: MessageType!
   content: String
   offerAmount: Float
-  fileUrls: [String!]
+  files: [MessageFileInput!]
+}
+
+input MessageFileInput {
+  url: String!
+  type: String!
 }
 
 input CreateNotificationInput {

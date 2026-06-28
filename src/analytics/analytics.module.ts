@@ -7,6 +7,7 @@ import { AnalyticsAdminSubscriptionsKpi } from './entities/analytics-admin-subsc
 import { AnalyticsProfessionalFinancial } from './entities/analytics-professional-financial.entity';
 import { AnalyticsProfessionalConversion } from './entities/analytics-professional-conversion.entity';
 import { AnalyticsProfessionalReputation } from './entities/analytics-professional-reputation.entity';
+import { AnalyticsProfessionalMonthly } from './entities/analytics-professional-monthly.entity';
 import { AnalyticsService } from './services/analytics.service';
 import { AnalyticsResolver } from './resolvers/analytics.resolver';
 import { UsersModule } from '../users/users.module';
@@ -36,6 +37,7 @@ import { SubscriptionInvoice } from '../subscriptions/entities/subscription-invo
       AnalyticsProfessionalFinancial,
       AnalyticsProfessionalConversion,
       AnalyticsProfessionalReputation,
+      AnalyticsProfessionalMonthly,
       Service,
       Conversation,
       Booking,

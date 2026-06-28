@@ -23,7 +23,12 @@
     "migrations:run": "yarn typeorm migration:run",
     "migrations:create": "yarn typeorm migration:create",
     "migrations:revert": "yarn typeorm migration:revert",
-    "db:seed": "ts-node src/database/seeds/roles.seed.ts && ts-node src/database/seeds/geographic.seed.ts && ts-node src/database/seeds/works.seed.ts"
+    "db:seed": "ts-node src/database/seeds/roles.seed.ts && ts-node src/database/seeds/geographic.seed.ts && ts-node src/database/seeds/works.seed.ts",
+    "db:seed:bookings": "ts-node src/database/seeds/bookings-test.seed.ts",
+    "db:seed:notifications": "ts-node src/database/seeds/notifications-test.seed.ts",
+    "db:seed:analytics": "ts-node src/database/seeds/analytics-test.seed.ts",
+    "db:seed:subscription": "ts-node src/database/seeds/subscription-test.seed.ts",
+    "db:seed:conversation": "ts-node src/database/seeds/conversation-test.seed.ts"
   },
   "dependencies": {
     "@apollo/server": "^5.5.1",

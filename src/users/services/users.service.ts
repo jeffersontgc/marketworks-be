@@ -24,6 +24,8 @@ import { Municipality } from '../../municipalities/entities/municipality.entity'
 import { Work } from '../../works/entities/work.entity';
 import { Role } from '../../roles/entities/role.entity';
 import { Subscription } from '../../subscriptions/entities/subscription.entity';
+import { Notification } from '../../notifications/entities/notification.entity';
+import { Message } from '../../conversations/entities/message.entity';
 
 @Injectable()
 export class UsersService {
@@ -42,8 +44,37 @@ export class UsersService {
     private readonly subscriptionRepo: Repository<Subscription>,
     @InjectRepository(UserDoc)
     private readonly userDocRepo: Repository<UserDoc>,
+    @InjectRepository(Notification)
+    private readonly notificationRepo: Repository<Notification>,
+    @InjectRepository(Message)
+    private readonly messageRepo: Repository<Message>,
     private readonly eventEmitter: EventEmitter2,
   ) {}
+
+  /** Cantidad de notificaciones sin leer (resolve-field `User.unreadNotifications`). */
+  async getUnreadNotificationsCount(userId: number): Promise<number> {
+    return this.notificationRepo.count({
+      where: { userId, isRead: false },
+    });
+  }
+
+  /**
+   * Cantidad de mensajes sin leer en conversaciones del usuario
+   * (resolve-field `User.unreadMessages`). Cuenta mensajes no leídos que el
+   * usuario NO envió, en conversaciones donde participa.
+   */
+  async getUnreadMessagesCount(userId: number): Promise<number> {
+    return this.messageRepo
+      .createQueryBuilder('message')
+      .innerJoin('message.conversation', 'conversation')
+      .where('message.is_read = false')
+      .andWhere('message.sender_id != :userId', { userId })
+      .andWhere(
+        '(conversation.client_id = :userId OR conversation.professional_id = :userId)',
+        { userId },
+      )
+      .getCount();
+  }
 
   /**
    * Última suscripción del usuario (o null si no tiene).

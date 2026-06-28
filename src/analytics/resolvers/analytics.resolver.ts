@@ -1,4 +1,6 @@
 import { Resolver, Query, Args } from '@nestjs/graphql';
+import { UseGuards } from '@nestjs/common';
+import { GqlAuthGuard } from '../../auth/guards/gql-auth.guard';
 import { AnalyticsService } from '../services/analytics.service';
 import { AnalyticsAdminFinancialsKpi } from '../entities/analytics-admin-financials-kpi.entity';
 import { AnalyticsAdminSecurityAudit } from '../entities/analytics-admin-security-audit.entity';
@@ -7,10 +9,12 @@ import { AnalyticsAdminSubscriptionsKpi } from '../entities/analytics-admin-subs
 import { AnalyticsProfessionalFinancial } from '../entities/analytics-professional-financial.entity';
 import { AnalyticsProfessionalConversion } from '../entities/analytics-professional-conversion.entity';
 import { AnalyticsProfessionalReputation } from '../entities/analytics-professional-reputation.entity';
+import { AnalyticsProfessionalMonthly } from '../entities/analytics-professional-monthly.entity';
 import { FetchAdminAnalyticsArgs } from '../dto/fetch-admin-analytics.args';
 import { FetchProAnalyticsArgs } from '../dto/fetch-pro-analytics.args';
 
 @Resolver()
+@UseGuards(GqlAuthGuard)
 export class AnalyticsResolver {
   constructor(private readonly analyticsService: AnalyticsService) {}
 
@@ -47,5 +51,10 @@ export class AnalyticsResolver {
   @Query(() => [AnalyticsProfessionalReputation], { name: 'professionalReputation' })
   getProReputation(@Args() args: FetchProAnalyticsArgs) {
     return this.analyticsService.getProReputation(args);
+  }
+
+  @Query(() => [AnalyticsProfessionalMonthly], { name: 'professionalMonthlyTrend' })
+  getProMonthlyTrend(@Args() args: FetchProAnalyticsArgs) {
+    return this.analyticsService.getProMonthlyTrend(args);
   }
 }

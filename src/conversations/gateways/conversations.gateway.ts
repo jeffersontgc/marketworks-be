@@ -22,7 +22,7 @@ interface SendMessagePayload {
   messageType: MessageType;
   content?: string;
   offerAmount?: number;
-  fileUrls?: string[];
+  files?: { url: string; type: string }[];
 }
 
 @WebSocketGateway({
@@ -135,7 +135,7 @@ export class ConversationsGateway
     @MessageBody() payload: SendMessagePayload,
   ) {
     const userUuid = socket.data.user?.sub;
-    const { conversationUuid, messageType, content, offerAmount, fileUrls } = payload;
+    const { conversationUuid, messageType, content, offerAmount, files } = payload;
 
     if (!conversationUuid) {
       socket.emit('error', 'El UUID de la conversación es requerido');
@@ -160,7 +160,7 @@ export class ConversationsGateway
         messageType,
         content,
         offerAmount,
-        fileUrls,
+        files,
       };
 
       // Guardar el mensaje en base de datos
