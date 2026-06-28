@@ -244,6 +244,7 @@ type User {
   docs: [UserDoc]!
   coverages: [ProfessionalCoverage]!
   notificationSettings: UserNotificationSetting
+  subscription: Subscription
 }
 
 enum BanStatus {
@@ -461,7 +462,6 @@ type Query {
 }
 
 type Mutation {
-  register(input: RegisterInput!): AuthResponse!
   registerClient(input: RegisterInput!): AuthResponse!
   registerProfessional(input: RegisterInput!): AuthResponse!
   login(input: LoginInput!): AuthResponse!

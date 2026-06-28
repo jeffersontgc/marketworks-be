@@ -11,6 +11,7 @@ import { City } from '../cities/entities/city.entity';
 import { Municipality } from '../municipalities/entities/municipality.entity';
 import { Work } from '../works/entities/work.entity';
 import { Role } from '../roles/entities/role.entity';
+import { Subscription } from '../subscriptions/entities/subscription.entity';
 
 @Module({
   imports: [
@@ -24,6 +25,7 @@ import { Role } from '../roles/entities/role.entity';
       Municipality,
       Work,
       Role,
+      Subscription,
     ]),
   ],
   providers: [UsersService, UsersResolver],

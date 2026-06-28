@@ -202,8 +202,8 @@ export class SubscriptionsService {
       existingSubscription = await this.subRepo.save(newSub);
     }
 
-    const successUrl = `${frontendUrl}/subscription/success?session_id={CHECKOUT_SESSION_ID}`;
-    const cancelUrl = `${frontendUrl}/subscription/cancel`;
+    const successUrl = `${frontendUrl}/professional/subscription/success?session_id={CHECKOUT_SESSION_ID}`;
+    const cancelUrl = `${frontendUrl}/professional/subscription/cancel`;
 
     const session = await this.stripeService.createCheckoutSession(
       stripeCustomerId,
@@ -242,7 +242,7 @@ export class SubscriptionsService {
       );
     }
 
-    const returnUrl = `${frontendUrl}/subscription`;
+    const returnUrl = `${frontendUrl}/professional/subscription`;
 
     const portalSession = await this.stripeService.createCustomerPortal(
       subscription.stripeCustomerId,

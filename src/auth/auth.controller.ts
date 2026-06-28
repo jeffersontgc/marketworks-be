@@ -16,7 +16,7 @@ import {
   ApiBody,
   ApiBearerAuth,
 } from '@nestjs/swagger';
-import { Throttle, SkipThrottle } from '@nestjs/throttler';
+import { Throttle, SkipThrottle, ThrottlerGuard } from '@nestjs/throttler';
 import { AuthService } from './auth.service';
 import { GoogleAuthGuard } from './guards/google-auth.guard';
 import { JwtAuthGuard } from './guards/jwt-auth.guard';
@@ -52,6 +52,7 @@ export class AuthController {
 
   // ─── Registro Local ────────────────────────────────────────────────────────
   // Máx 10 intentos de registro por IP cada 15 minutos (Anti-Bot / Anti-Spam)
+  @UseGuards(ThrottlerGuard)
   @Throttle({ auth: {} })
   @Post('register')
   @ApiOperation({ summary: 'Registrar un nuevo usuario de forma local' })
@@ -67,13 +68,14 @@ export class AuthController {
     @Body() input: RegisterInput,
     @Res({ passthrough: true }) res: Response,
   ): Promise<AuthResponse> {
-    const result = await this.authService.register(input);
+    const result = await this.authService.registerClient(input);
     this.setRefreshCookie(res, result.user);
     return result;
   }
 
   // ─── Login Local ───────────────────────────────────────────────────────────
   // Máx 10 intentos de login por IP cada 15 minutos (Anti-Brute Force)
+  @UseGuards(ThrottlerGuard)
   @Throttle({ auth: {} })
   @Post('login')
   @ApiOperation({ summary: 'Iniciar sesión con correo y contraseña' })
@@ -95,6 +97,7 @@ export class AuthController {
 
   // ─── Refresh Token ─────────────────────────────────────────────────────────
   // Máx 5 renovaciones de token por IP cada 15 minutos (Anti-token-farming)
+  @UseGuards(ThrottlerGuard)
   @Throttle({ strict: {} })
   @Post('refresh-token')
   @ApiOperation({
@@ -128,8 +131,7 @@ export class AuthController {
     type: SuccessResponse,
   })
   async logout(@Res({ passthrough: true }) res: Response): Promise<SuccessResponse> {
-    res.clearCookie(REFRESH_COOKIE, { path: '/' });
-    return { status: 'ok', message: 'Sesión cerrada correctamente' };
+    return this.authService.logout(res);
   }
 
   // ─── Me (Endpoint Protegido) ──────────────────────────────────────────────

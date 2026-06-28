@@ -1,5 +1,6 @@
 import { Resolver, Mutation, Query, Args, Context } from '@nestjs/graphql';
 import { UseGuards } from '@nestjs/common';
+import { Throttle } from '@nestjs/throttler';
 import { Response, Request } from 'express';
 
 import { AuthService } from './auth.service';
@@ -7,6 +8,7 @@ import { RegisterInput } from './dto/register.input';
 import { LoginInput } from './dto/login.input';
 import { AuthResponse } from './models/auth-response.model';
 import { GqlAuthGuard } from './guards/gql-auth.guard';
+import { GqlThrottlerGuard } from './guards/gql-throttler.guard';
 import { CurrentUser } from './decorators/current-user.decorator';
 import { User } from '../users/entities/user.entity';
 import { SuccessResponse } from '../utils/models/success';
@@ -28,6 +30,8 @@ export class AuthResolver {
   // ─── Registro ──────────────────────────────────────────────────────────────
 
   @Mutation(() => AuthResponse)
+  @UseGuards(GqlThrottlerGuard)
+  @Throttle({ auth: {} })
   async registerClient(
     @Args('input') input: RegisterInput,
     @Context() ctx: { res: Response },
@@ -38,6 +42,8 @@ export class AuthResolver {
   }
 
   @Mutation(() => AuthResponse)
+  @UseGuards(GqlThrottlerGuard)
+  @Throttle({ auth: {} })
   async registerProfessional(
     @Args('input') input: RegisterInput,
     @Context() ctx: { res: Response },
@@ -50,6 +56,8 @@ export class AuthResolver {
   // ─── Login local ───────────────────────────────────────────────────────────
 
   @Mutation(() => AuthResponse)
+  @UseGuards(GqlThrottlerGuard)
+  @Throttle({ auth: {} })
   async login(
     @Args('input') input: LoginInput,
     @Context() ctx: { res: Response },
@@ -78,8 +86,7 @@ export class AuthResolver {
 
   @Mutation(() => SuccessResponse)
   async logout(@Context() ctx: { res: Response }): Promise<SuccessResponse> {
-    ctx.res.clearCookie(REFRESH_COOKIE, { path: '/' });
-    return { status: 'ok', message: 'Sesión cerrada correctamente' };
+    return this.authService.logout(ctx.res);
   }
 
   // ─── Me (query protegida) ──────────────────────────────────────────────────

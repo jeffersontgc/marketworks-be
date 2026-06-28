@@ -18,10 +18,15 @@ import { User } from '../users/entities/user.entity';
 
 import { Role } from '../roles/entities/role.entity';
 
+import { Response } from 'express';
 import { RegisterInput } from './dto/register.input';
 import { LoginInput } from './dto/login.input';
 import { AuthResponse } from './models/auth-response.model';
+import { SuccessResponse } from '../utils/models/success';
 import { UserRole } from '../utils/enums';
+
+/** Nombre de la cookie httpOnly que guarda el refresh token. */
+const REFRESH_COOKIE = 'mw_refresh_token';
 
 export interface GoogleProfile {
   googleId: string;
@@ -295,6 +300,20 @@ export class AuthService {
     }
 
     return role;
+  }
+
+  // ────────────────────────────────────────────────────────────────────────────
+  // Logout
+  // ────────────────────────────────────────────────────────────────────────────
+
+  /**
+   * Cierra la sesión del usuario. Los access tokens son stateless (JWT), así que
+   * basta con limpiar la cookie httpOnly del refresh token para invalidar la
+   * renovación de sesión.
+   */
+  logout(res: Response): SuccessResponse {
+    res.clearCookie(REFRESH_COOKIE, { path: '/' });
+    return { status: 'ok', message: 'Sesión cerrada correctamente' };
   }
 }
 

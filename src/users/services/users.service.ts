@@ -15,6 +15,7 @@ import { City } from '../../cities/entities/city.entity';
 import { Municipality } from '../../municipalities/entities/municipality.entity';
 import { Work } from '../../works/entities/work.entity';
 import { Role } from '../../roles/entities/role.entity';
+import { Subscription } from '../../subscriptions/entities/subscription.entity';
 
 @Injectable()
 export class UsersService {
@@ -29,8 +30,21 @@ export class UsersService {
     private readonly workRepo: Repository<Work>,
     @InjectRepository(Role)
     private readonly roleRepo: Repository<Role>,
+    @InjectRepository(Subscription)
+    private readonly subscriptionRepo: Repository<Subscription>,
     private readonly eventEmitter: EventEmitter2,
   ) {}
+
+  /**
+   * Última suscripción del usuario (o null si no tiene).
+   * Usada por el resolve-field `User.subscription`.
+   */
+  async getSubscriptionForUser(userId: number): Promise<Subscription | null> {
+    return this.subscriptionRepo.findOne({
+      where: { user: { id: userId } },
+      order: { createdAt: 'DESC' },
+    });
+  }
 
   async findAll(args: FetchUsersArgs) {
     const { page, take, search } = args;
@@ -65,6 +79,7 @@ export class UsersService {
     const user = await this.userRepo.findOne({
       where: { uuid },
       relations: {
+        role: true,
         workType: true,
         notificationSettings: true,
         city: true,

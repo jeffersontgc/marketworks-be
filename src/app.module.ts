@@ -1,9 +1,8 @@
 import { Module } from '@nestjs/common';
-import { APP_GUARD } from '@nestjs/core';
 import { ConfigModule } from '@nestjs/config';
 import { GraphQLModule } from '@nestjs/graphql';
 import { ApolloDriver, ApolloDriverConfig } from '@nestjs/apollo';
-import { ThrottlerModule, ThrottlerGuard } from '@nestjs/throttler';
+import { ThrottlerModule } from '@nestjs/throttler';
 import { join } from 'path';
 import * as Joi from 'joi';
 import { EventEmitterModule } from '@nestjs/event-emitter';
@@ -28,7 +27,6 @@ import { CitiesModule } from './cities/cities.module';
 import { MunicipalitiesModule } from './municipalities/municipalities.module';
 import { FilesModule } from './files/files.module';
 import { MetricsModule } from './metrics/metrics.module';
-import { GqlThrottlerGuard } from './auth/guards/gql-throttler.guard';
 
 @Module({
   imports: [
@@ -111,13 +109,8 @@ import { GqlThrottlerGuard } from './auth/guards/gql-throttler.guard';
     FilesModule,
   ],
   controllers: [AppController],
-  providers: [
-    AppService,
-    // ThrottlerGuard global: aplica rate limiting a todos los endpoints REST
-    {
-      provide: APP_GUARD,
-      useClass: GqlThrottlerGuard,
-    },
-  ],
+  // Sin ThrottlerGuard global: el rate limiting se aplica de forma explícita
+  // solo en los endpoints/mutations de autenticación (login y register).
+  providers: [AppService],
 })
 export class AppModule {}
