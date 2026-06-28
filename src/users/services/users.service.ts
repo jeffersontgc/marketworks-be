@@ -83,7 +83,15 @@ export class UsersService {
   }
 
   async create(args: CreateUserInput): Promise<SuccessResponse> {
-    const { password, roleValue, workTypeUuid, cityUuid, municipalityUuid, ...rest } = args;
+    const {
+      password,
+      roleValue,
+      workTypeUuid,
+      cityUuid,
+      municipalityUuid,
+      ...rest
+    } = args;
+
     const hashedPassword = password
       ? await bcrypt.hash(password, 10)
       : undefined;

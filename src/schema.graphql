@@ -198,7 +198,7 @@ enum SubscriptionStatus {
   INCOMPLETE
   INCOMPLETE_EXPIRED
   ACTIVE
-  PAST_DOUE
+  PAST_DUE
   CANCELED
   UNPAID
   TRIALING
@@ -335,6 +335,10 @@ type SubscriptionsPaginated {
   lastPage: Int
 }
 
+type StripeSessionResponse {
+  url: String!
+}
+
 type AnalyticsAdminFinancialsKpi {
   workName: String
   totalRevenueNio: Float!
@@ -446,6 +450,7 @@ type Query {
   notifications(page: Int! = 1, take: Int! = 20, userUuid: String!, isRead: Boolean): NotificationsPaginated!
   subscriptions(page: Int! = 1, take: Int! = 20, status: String): SubscriptionsPaginated!
   subscription(uuid: String!): Subscription!
+  mySubscription: Subscription!
   adminFinancialsKpis(startDate: String, endDate: String): [AnalyticsAdminFinancialsKpi!]!
   adminSecurityAudits(startDate: String, endDate: String): [AnalyticsAdminSecurityAudit!]!
   adminMarketplaceHealth(startDate: String, endDate: String): [AnalyticsAdminMarketplaceHealth!]!
@@ -481,6 +486,8 @@ type Mutation {
   markAllNotificationsAsRead(userUuid: String!): SuccessResponse!
   createSubscription(input: CreateSubscriptionInput!): SuccessResponse!
   updateSubscription(input: UpdateSubscriptionInput!): SuccessResponse!
+  createCheckoutSession(input: CheckoutSessionInput!): StripeSessionResponse!
+  createCustomerPortal: StripeSessionResponse!
 }
 
 input RegisterInput {
@@ -641,4 +648,8 @@ input UpdateSubscriptionInput {
   currentPeriodStart: DateTime
   currentPeriodEnd: DateTime
   canceledAt: DateTime
+}
+
+input CheckoutSessionInput {
+  priceId: String!
 }

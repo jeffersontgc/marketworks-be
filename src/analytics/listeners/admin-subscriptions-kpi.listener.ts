@@ -41,7 +41,7 @@ export class AdminSubscriptionsKpiListener {
         where: { status: SubscriptionStatus.ACTIVE },
       });
       const totalPastDueSubscribers = await this.subRepo.count({
-        where: { status: SubscriptionStatus.PAST_DOUE },
+        where: { status: SubscriptionStatus.PAST_DUE },
       });
       const totalCancelledSubscribers = await this.subRepo.count({
         where: { status: SubscriptionStatus.CANCELED },
