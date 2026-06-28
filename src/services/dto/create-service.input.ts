@@ -1,11 +1,14 @@
 import { InputType, Field, Float } from '@nestjs/graphql';
 import {
-  IsBoolean,
+  IsArray,
   IsNotEmpty,
   IsOptional,
   IsString,
   IsUUID,
+  ValidateNested,
 } from 'class-validator';
+import { Type } from 'class-transformer';
+import { ServiceScheduleInput } from './service-schedule.input';
 
 @InputType()
 export class CreateServiceInput {
@@ -43,4 +46,19 @@ export class CreateServiceInput {
   @IsUUID()
   @Field(() => String)
   professionalUuid: string;
+
+  /** Horario de atención por día (lunes a domingo). */
+  @IsOptional()
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => ServiceScheduleInput)
+  @Field(() => [ServiceScheduleInput], { nullable: true })
+  schedules?: ServiceScheduleInput[];
+
+  /** Zonas de cobertura donde aplica el servicio. Vacío = toda la cobertura. */
+  @IsOptional()
+  @IsArray()
+  @IsUUID('all', { each: true })
+  @Field(() => [String], { nullable: true })
+  coverageUuids?: string[];
 }

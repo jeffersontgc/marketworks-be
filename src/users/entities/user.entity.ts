@@ -1,4 +1,4 @@
-import { ObjectType, Field, HideField } from '@nestjs/graphql';
+import { ObjectType, Field, HideField, Float } from '@nestjs/graphql';
 import { ApiProperty } from '@nestjs/swagger';
 import {
   Entity,
@@ -121,6 +121,14 @@ export class User {
   @Column({ type: 'varchar', length: 255, nullable: true })
   @Field(() => String, { nullable: true })
   address?: string;
+
+  @Column({ type: 'decimal', precision: 10, scale: 7, nullable: true })
+  @Field(() => Float, { nullable: true })
+  latitude?: number;
+
+  @Column({ type: 'decimal', precision: 10, scale: 7, nullable: true })
+  @Field(() => Float, { nullable: true })
+  longitude?: number;
 
   @ApiProperty({ description: 'Indica si la cuenta del usuario está verificada', example: true })
   @Column({ name: 'is_verified', type: 'boolean', default: false })

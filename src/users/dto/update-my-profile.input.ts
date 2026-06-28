@@ -5,7 +5,10 @@ import {
   IsOptional,
   IsString,
   IsUUID,
+  ValidateNested,
 } from 'class-validator';
+import { Type } from 'class-transformer';
+import { LocationInput } from './location.input';
 
 /**
  * Input para que el usuario autenticado edite su propio perfil.
@@ -74,4 +77,11 @@ export class UpdateMyProfileInput {
   @IsUUID()
   @Field(() => String, { nullable: true })
   municipalityUuid?: string;
+
+  /** Ubicación precisa del usuario (lat/long), capturada con su consentimiento. */
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => LocationInput)
+  @Field(() => LocationInput, { nullable: true })
+  location?: LocationInput;
 }

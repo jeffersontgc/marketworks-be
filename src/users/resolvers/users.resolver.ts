@@ -16,6 +16,9 @@ import { CreateUserInput } from '../dto/create-user.input';
 import { UpdateUserInput } from '../dto/update-user.input';
 import { UpdateMyProfileInput } from '../dto/update-my-profile.input';
 import { CreateUserDocInput } from '../dto/create-user-doc.input';
+import { CreateCoverageInput } from '../dto/create-coverage.input';
+import { UpdateCoverageInput } from '../dto/update-coverage.input';
+import { ProfessionalCoverage } from '../entities/professional-coverage.entity';
 import { FetchUsersArgs } from '../dto/fetch-users.args';
 import { SuccessResponse } from '../../utils/models/success';
 import { Subscription } from '../../subscriptions/entities/subscription.entity';
@@ -66,6 +69,41 @@ export class UsersResolver {
   @UseGuards(GqlAuthGuard)
   myDocuments(@CurrentUser() user: ValidatedUser) {
     return this.usersService.getMyDocuments(user.uuid);
+  }
+
+  // ─── Cobertura del profesional ──────────────────────────────────────────────
+
+  @Query(() => [ProfessionalCoverage], { name: 'myCoverages' })
+  @UseGuards(GqlAuthGuard)
+  myCoverages(@CurrentUser() user: ValidatedUser) {
+    return this.usersService.getMyCoverages(user.uuid);
+  }
+
+  @Mutation(() => SuccessResponse)
+  @UseGuards(GqlAuthGuard)
+  createCoverage(
+    @CurrentUser() user: ValidatedUser,
+    @Args('input') input: CreateCoverageInput,
+  ) {
+    return this.usersService.createCoverage(user.uuid, input);
+  }
+
+  @Mutation(() => SuccessResponse)
+  @UseGuards(GqlAuthGuard)
+  updateCoverage(
+    @CurrentUser() user: ValidatedUser,
+    @Args('input') input: UpdateCoverageInput,
+  ) {
+    return this.usersService.updateCoverage(user.uuid, input);
+  }
+
+  @Mutation(() => SuccessResponse)
+  @UseGuards(GqlAuthGuard)
+  removeCoverage(
+    @CurrentUser() user: ValidatedUser,
+    @Args('uuid', { type: () => String }) uuid: string,
+  ) {
+    return this.usersService.removeCoverage(user.uuid, uuid);
   }
 
   // Suscripción del usuario (null si no tiene). Permite a `me` saber si es Pro.

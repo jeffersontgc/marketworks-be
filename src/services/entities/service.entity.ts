@@ -8,10 +8,14 @@ import {
   DeleteDateColumn,
   ManyToOne,
   OneToMany,
+  ManyToMany,
+  JoinTable,
   JoinColumn,
 } from 'typeorm';
 import { User } from '../../users/entities/user.entity';
 import { Booking } from '../../bookings/entities/booking.entity';
+import { ServiceSchedule } from './service-schedule.entity';
+import { ProfessionalCoverage } from '../../users/entities/professional-coverage.entity';
 
 @Entity({ name: 'services' })
 @ObjectType()
@@ -75,4 +79,23 @@ export class Service {
 
   @OneToMany(() => Booking, (booking) => booking.service)
   bookings?: Booking[];
+
+  @OneToMany(() => ServiceSchedule, (schedule) => schedule.service, {
+    cascade: true,
+  })
+  @Field(() => [ServiceSchedule], { nullable: 'items' })
+  schedules?: ServiceSchedule[];
+
+  /**
+   * Zonas (de la cobertura del profesional) donde aplica este servicio.
+   * Vacío = aplica a toda la cobertura del profesional.
+   */
+  @ManyToMany(() => ProfessionalCoverage)
+  @JoinTable({
+    name: 'service_coverages',
+    joinColumn: { name: 'service_id', referencedColumnName: 'id' },
+    inverseJoinColumn: { name: 'coverage_id', referencedColumnName: 'id' },
+  })
+  @Field(() => [ProfessionalCoverage], { nullable: 'items' })
+  coverages?: ProfessionalCoverage[];
 }

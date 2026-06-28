@@ -70,6 +70,16 @@ export enum VerificationStatus {
   REJECTED = 'REJECTED',
 }
 
+export enum DayOfWeek {
+  MONDAY = 'MONDAY',
+  TUESDAY = 'TUESDAY',
+  WEDNESDAY = 'WEDNESDAY',
+  THURSDAY = 'THURSDAY',
+  FRIDAY = 'FRIDAY',
+  SATURDAY = 'SATURDAY',
+  SUNDAY = 'SUNDAY',
+}
+
 // Registrar los enums en el motor GraphQL
 registerEnumType(BanStatus, { name: 'BanStatus' });
 registerEnumType(BookingStatus, { name: 'BookingStatus' });
@@ -81,3 +91,4 @@ registerEnumType(ReportStatus, { name: 'ReportStatus' });
 registerEnumType(SubscriptionStatus, { name: 'SubscriptionStatus' });
 registerEnumType(UserRole, { name: 'UserRole' });
 registerEnumType(VerificationStatus, { name: 'VerificationStatus' });
+registerEnumType(DayOfWeek, { name: 'DayOfWeek' });

@@ -26,6 +26,9 @@ import { Role } from '../../roles/entities/role.entity';
 import { Subscription } from '../../subscriptions/entities/subscription.entity';
 import { Notification } from '../../notifications/entities/notification.entity';
 import { Message } from '../../conversations/entities/message.entity';
+import { ProfessionalCoverage } from '../entities/professional-coverage.entity';
+import { CreateCoverageInput } from '../dto/create-coverage.input';
+import { UpdateCoverageInput } from '../dto/update-coverage.input';
 
 @Injectable()
 export class UsersService {
@@ -48,8 +51,114 @@ export class UsersService {
     private readonly notificationRepo: Repository<Notification>,
     @InjectRepository(Message)
     private readonly messageRepo: Repository<Message>,
+    @InjectRepository(ProfessionalCoverage)
+    private readonly coverageRepo: Repository<ProfessionalCoverage>,
     private readonly eventEmitter: EventEmitter2,
   ) {}
+
+  /** True si el usuario tiene un plan Pro activo (ACTIVE o TRIALING). */
+  private async isProUser(userId: number): Promise<boolean> {
+    const subscription = await this.getSubscriptionForUser(userId);
+    return (
+      !!subscription &&
+      [SubscriptionStatus.ACTIVE, SubscriptionStatus.TRIALING].includes(
+        subscription.status,
+      )
+    );
+  }
+
+  // ─── Cobertura del profesional ──────────────────────────────────────────────
+
+  /** Zonas de cobertura del profesional autenticado. */
+  async getMyCoverages(userUuid: string): Promise<ProfessionalCoverage[]> {
+    const user = await this.userRepo.findOne({ where: { uuid: userUuid } });
+    if (!user) throw new NotFoundException(`User ${userUuid} no encontrado`);
+    return this.coverageRepo.find({
+      where: { professionalId: user.id },
+      order: { createdAt: 'ASC' },
+    });
+  }
+
+  /**
+   * Crea una zona de cobertura. Plan Free: 1 zona y sin cobertura nacional.
+   * Plan Pro: zonas ilimitadas + cobertura nacional.
+   */
+  async createCoverage(
+    userUuid: string,
+    input: CreateCoverageInput,
+  ): Promise<SuccessResponse> {
+    const user = await this.userRepo.findOne({ where: { uuid: userUuid } });
+    if (!user) throw new NotFoundException(`User ${userUuid} no encontrado`);
+
+    const isPro = await this.isProUser(user.id);
+    if (!isPro) {
+      if (input.allCoverage) {
+        throw new ForbiddenException(
+          'La cobertura nacional es exclusiva del plan Pro.',
+        );
+      }
+      const count = await this.coverageRepo.count({
+        where: { professionalId: user.id },
+      });
+      if (count >= 1) {
+        throw new ForbiddenException(
+          'El plan Free permite una sola zona de cobertura. Mejora a Pro para agregar más.',
+        );
+      }
+    }
+
+    const coverage = this.coverageRepo.create({
+      uuid: uuidv4(),
+      professionalId: user.id,
+      allCoverage: input.allCoverage ?? false,
+      label: input.label,
+      latitude: input.latitude,
+      longitude: input.longitude,
+      radiusKm: input.radiusKm,
+    });
+    const saved = await this.coverageRepo.save(coverage);
+    return { status: 'ok', uuid: saved.uuid };
+  }
+
+  /** Actualiza una zona de cobertura (verifica propiedad). */
+  async updateCoverage(
+    userUuid: string,
+    input: UpdateCoverageInput,
+  ): Promise<SuccessResponse> {
+    const { uuid, ...rest } = input;
+    const user = await this.userRepo.findOne({ where: { uuid: userUuid } });
+    if (!user) throw new NotFoundException(`User ${userUuid} no encontrado`);
+
+    const coverage = await this.coverageRepo.findOne({ where: { uuid } });
+    if (!coverage || coverage.professionalId !== user.id) {
+      throw new NotFoundException(`Cobertura ${uuid} no encontrada`);
+    }
+
+    if (rest.allCoverage && !(await this.isProUser(user.id))) {
+      throw new ForbiddenException(
+        'La cobertura nacional es exclusiva del plan Pro.',
+      );
+    }
+
+    await this.coverageRepo.update({ id: coverage.id }, rest);
+    return { status: 'ok', uuid };
+  }
+
+  /** Elimina una zona de cobertura (verifica propiedad). */
+  async removeCoverage(
+    userUuid: string,
+    uuid: string,
+  ): Promise<SuccessResponse> {
+    const user = await this.userRepo.findOne({ where: { uuid: userUuid } });
+    if (!user) throw new NotFoundException(`User ${userUuid} no encontrado`);
+
+    const coverage = await this.coverageRepo.findOne({ where: { uuid } });
+    if (!coverage || coverage.professionalId !== user.id) {
+      throw new NotFoundException(`Cobertura ${uuid} no encontrada`);
+    }
+    await this.coverageRepo.softDelete({ id: coverage.id });
+    return { status: 'ok', uuid };
+  }
 
   /** Cantidad de notificaciones sin leer (resolve-field `User.unreadNotifications`). */
   async getUnreadNotificationsCount(userId: number): Promise<number> {
@@ -239,9 +348,20 @@ export class UsersService {
     userUuid: string,
     input: UpdateMyProfileInput,
   ): Promise<SuccessResponse> {
-    const { workTypeUuid, cityUuid, municipalityUuid, profilePhoto, ...rest } =
-      input;
+    const {
+      workTypeUuid,
+      cityUuid,
+      municipalityUuid,
+      profilePhoto,
+      location,
+      ...rest
+    } = input;
     const user = await this.findOne(userUuid);
+
+    if (location) {
+      user.latitude = location.latitude;
+      user.longitude = location.longitude;
+    }
 
     if (workTypeUuid !== undefined) {
       user.workType =

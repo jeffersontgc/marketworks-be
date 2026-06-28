@@ -52,6 +52,26 @@ type City {
   municipalities: [Municipality]!
 }
 
+type ServiceSchedule {
+  uuid: String!
+  dayOfWeek: DayOfWeek!
+  enabled: Boolean!
+  startTime: String
+  endTime: String
+  createdAt: DateTime!
+  updatedAt: DateTime!
+}
+
+enum DayOfWeek {
+  MONDAY
+  TUESDAY
+  WEDNESDAY
+  THURSDAY
+  FRIDAY
+  SATURDAY
+  SUNDAY
+}
+
 type Service {
   uuid: String!
   title: String!
@@ -64,6 +84,8 @@ type Service {
   createdAt: DateTime!
   updatedAt: DateTime!
   professional: User!
+  schedules: [ServiceSchedule]!
+  coverages: [ProfessionalCoverage]!
 }
 
 type MessageFile {
@@ -229,6 +251,8 @@ type User {
   city: City
   municipality: Municipality
   address: String
+  latitude: Float
+  longitude: Float
   isVerified: Boolean!
   verificationStatus: VerificationStatus!
   handlesEmergencies: Boolean!
@@ -454,6 +478,7 @@ type AnalyticsProfessionalMonthly {
 type Query {
   me: User!
   myDocuments: [UserDoc!]!
+  myCoverages: [ProfessionalCoverage!]!
   users(page: Int! = 1, take: Int! = 20, search: String, workTypeUuid: String): UsersPaginated!
   user(uuid: String!): User!
   cities: [City!]!
@@ -492,6 +517,9 @@ type Mutation {
   createUserDoc(input: CreateUserDocInput!): SuccessResponse!
   removeUserDoc(uuid: String!): SuccessResponse!
   requestVerification: SuccessResponse!
+  createCoverage(input: CreateCoverageInput!): SuccessResponse!
+  updateCoverage(input: UpdateCoverageInput!): SuccessResponse!
+  removeCoverage(uuid: String!): SuccessResponse!
   createUser(input: CreateUserInput!): SuccessResponse!
   updateUser(input: UpdateUserInput!): SuccessResponse!
   removeUser(uuid: String!): SuccessResponse!
@@ -545,11 +573,34 @@ input UpdateMyProfileInput {
   workTypeUuid: String
   cityUuid: String
   municipalityUuid: String
+  location: LocationInput
+}
+
+input LocationInput {
+  latitude: Float!
+  longitude: Float!
 }
 
 input CreateUserDocInput {
   documentType: String!
   fileUrl: String!
+}
+
+input CreateCoverageInput {
+  allCoverage: Boolean
+  label: String
+  latitude: Float
+  longitude: Float
+  radiusKm: Float
+}
+
+input UpdateCoverageInput {
+  uuid: String!
+  allCoverage: Boolean
+  label: String
+  latitude: Float
+  longitude: Float
+  radiusKm: Float
 }
 
 input CreateUserInput {
@@ -606,6 +657,15 @@ input CreateServiceInput {
   basePrice: Float
   currency: String
   professionalUuid: String!
+  schedules: [ServiceScheduleInput!]
+  coverageUuids: [String!]
+}
+
+input ServiceScheduleInput {
+  dayOfWeek: DayOfWeek!
+  enabled: Boolean!
+  startTime: String
+  endTime: String
 }
 
 input UpdateServiceInput {
@@ -617,6 +677,8 @@ input UpdateServiceInput {
   basePrice: Float
   currency: String
   isActive: Boolean
+  schedules: [ServiceScheduleInput!]
+  coverageUuids: [String!]
 }
 
 input CreateBookingInput {
