@@ -462,6 +462,8 @@ type Query {
 
 type Mutation {
   register(input: RegisterInput!): AuthResponse!
+  registerClient(input: RegisterInput!): AuthResponse!
+  registerProfessional(input: RegisterInput!): AuthResponse!
   login(input: LoginInput!): AuthResponse!
   refreshToken: AuthResponse!
   logout: SuccessResponse!

@@ -28,11 +28,21 @@ export class AuthResolver {
   // ─── Registro ──────────────────────────────────────────────────────────────
 
   @Mutation(() => AuthResponse)
-  async register(
+  async registerClient(
     @Args('input') input: RegisterInput,
     @Context() ctx: { res: Response },
   ): Promise<AuthResponse> {
-    const result = await this.authService.register(input);
+    const result = await this.authService.registerClient(input);
+    this.setRefreshCookie(ctx.res, result.user);
+    return result;
+  }
+
+  @Mutation(() => AuthResponse)
+  async registerProfessional(
+    @Args('input') input: RegisterInput,
+    @Context() ctx: { res: Response },
+  ): Promise<AuthResponse> {
+    const result = await this.authService.registerProfessional(input);
     this.setRefreshCookie(ctx.res, result.user);
     return result;
   }

@@ -53,42 +53,6 @@ export class AuthService {
   ) {}
 
   // ────────────────────────────────────────────────────────────────────────────
-  // Registro local
-  // ────────────────────────────────────────────────────────────────────────────
-
-  async register(input: RegisterInput): Promise<AuthResponse> {
-    const existing = await this.usersService.findByEmail(input.email);
-
-    if (existing) {
-      throw new ConflictException('El email ya está registrado');
-    }
-
-    const hashedPassword = await bcrypt.hash(input.password, 12);
-
-    const role = await this.getClientRole();
-
-    const user = this.userRepo.create({
-      firstname: input.firstname,
-      lastname: input.lastname,
-      email: input.email,
-      password: hashedPassword,
-      phone: input.phone || null,
-      authProvider: 'local',
-      role,
-    });
-
-    const saved = await this.userRepo.save(user);
-
-    // Aseguramos la relación para el JWT
-    saved.role = role;
-
-    return {
-      accessToken: this.generateAccessToken(saved),
-      user: saved,
-    };
-  }
-
-  // ────────────────────────────────────────────────────────────────────────────
   // Login local
   // ────────────────────────────────────────────────────────────────────────────
 
@@ -240,6 +204,68 @@ export class AuthService {
   }
 
   // ────────────────────────────────────────────────────────────────────────────
+  // Registro por rol explícito
+  // ────────────────────────────────────────────────────────────────────────────
+
+  async registerClient(input: RegisterInput): Promise<AuthResponse> {
+    const existing = await this.usersService.findByEmail(input.email);
+
+    if (existing) {
+      throw new ConflictException('El email ya está registrado');
+    }
+
+    const hashedPassword = await bcrypt.hash(input.password, 12);
+    const role = await this.getClientRole();
+
+    const user = this.userRepo.create({
+      firstname: input.firstname,
+      lastname: input.lastname,
+      email: input.email,
+      password: hashedPassword,
+      phone: input.phone || null,
+      authProvider: 'local',
+      role,
+    });
+
+    const saved = await this.userRepo.save(user);
+    saved.role = role;
+
+    return {
+      accessToken: this.generateAccessToken(saved),
+      user: saved,
+    };
+  }
+
+  async registerProfessional(input: RegisterInput): Promise<AuthResponse> {
+    const existing = await this.usersService.findByEmail(input.email);
+
+    if (existing) {
+      throw new ConflictException('El email ya está registrado');
+    }
+
+    const hashedPassword = await bcrypt.hash(input.password, 12);
+    const role = await this.getProfessionalRole();
+
+    const user = this.userRepo.create({
+      firstname: input.firstname,
+      lastname: input.lastname,
+      email: input.email,
+      password: hashedPassword,
+      phone: input.phone || null,
+      authProvider: 'local',
+      role,
+    });
+
+    const saved = await this.userRepo.save(user);
+    saved.role = role;
+
+    return {
+      accessToken: this.generateAccessToken(saved),
+      user: saved,
+    };
+  }
+
+  // ────────────────────────────────────────────────────────────────────────────
   // Roles
   // ────────────────────────────────────────────────────────────────────────────
 
@@ -256,4 +282,19 @@ export class AuthService {
 
     return role;
   }
+
+  private async getProfessionalRole(): Promise<Role> {
+    const role = await this.roleRepo.findOne({
+      where: {
+        value: UserRole.PROFESSIONAL,
+      },
+    });
+
+    if (!role) {
+      throw new UnauthorizedException('Rol PROFESSIONAL no encontrado');
+    }
+
+    return role;
+  }
 }
+
