@@ -6,7 +6,7 @@ import { Booking } from '../../bookings/entities/booking.entity';
 import { Conversation } from '../../conversations/entities/conversation.entity';
 import { Message } from '../../conversations/entities/message.entity';
 import { MessageFile } from '../../conversations/entities/message-file.entity';
-import { MessageType, OfferStatus } from '../../utils/enums';
+import { MessageType, OfferStatus, BookingStatus } from '../../utils/enums';
 
 /**
  * Seed de PRUEBA para el chat (estilo WhatsApp Web) del profesional.
@@ -36,8 +36,18 @@ async function run() {
         `No existe el cliente de prueba. Corre primero: yarn db:seed:bookings`,
       );
 
+    // Se ata a una reserva ACTIVA (no terminal) para que el chat quede abierto.
     const booking = await bookingRepo.findOne({
-      where: { professionalId: pro.id, clientId: client.id },
+      where: {
+        professionalId: pro.id,
+        clientId: client.id,
+        status: In([
+          BookingStatus.PENDING,
+          BookingStatus.ACCEPTED,
+          BookingStatus.ON_THE_WAY,
+          BookingStatus.IN_PROGRESS,
+        ]),
+      },
       order: { scheduledAt: 'ASC' },
     });
     if (!booking)

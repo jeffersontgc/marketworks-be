@@ -1,4 +1,8 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  Injectable,
+  NotFoundException,
+  ForbiddenException,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { v4 as uuidv4 } from 'uuid';
@@ -159,11 +163,31 @@ export class ConversationsService {
     });
     if (!conversation)
       throw new NotFoundException(`Conversación ${conversationUuid} no existe`);
+    if (conversation.isClosed)
+      throw new ForbiddenException(
+        'Esta conversación está cerrada porque el trabajo finalizó.',
+      );
 
     const sender = await this.userRepo.findOne({ where: { uuid: senderUuid } });
     if (!sender) throw new NotFoundException(`Emisor ${senderUuid} no existe`);
 
     const isOffer = messageType === MessageType.OFFER;
+
+    // Si ya hay una oferta aceptada, no se permiten más ofertas.
+    if (isOffer) {
+      const acceptedCount = await this.messageRepo.count({
+        where: {
+          conversationId: conversation.id,
+          type: MessageType.OFFER,
+          offerStatus: OfferStatus.ACCEPTED,
+        },
+      });
+      if (acceptedCount > 0) {
+        throw new ForbiddenException(
+          'Ya hay una oferta aceptada; no puedes enviar más ofertas.',
+        );
+      }
+    }
 
     // Al enviar una nueva oferta, las ofertas previas pendientes pasan a CONTRAOFERTADAS.
     if (isOffer) {

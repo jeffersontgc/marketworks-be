@@ -4,7 +4,7 @@ import {
   BadRequestException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { Repository, In, Not } from 'typeorm';
 import { v4 as uuidv4 } from 'uuid';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 
@@ -123,6 +123,24 @@ export class BookingsService {
   async update(args: UpdateBookingInput): Promise<SuccessResponse> {
     const { uuid, ...rest } = args;
     const booking = await this.findOne(uuid);
+
+    // Solo puede haber UN trabajo activo (en camino o en progreso) a la vez.
+    // Puede tener varios "aceptados", pero solo arranca uno hasta terminarlo.
+    if (rest.status === BookingStatus.ON_THE_WAY) {
+      const activeCount = await this.bookingRepo.count({
+        where: {
+          professionalId: booking.professionalId,
+          id: Not(booking.id),
+          status: In([BookingStatus.ON_THE_WAY, BookingStatus.IN_PROGRESS]),
+        },
+      });
+      if (activeCount > 0) {
+        throw new BadRequestException(
+          'Ya tienes un trabajo en curso. Termínalo antes de iniciar otro.',
+        );
+      }
+    }
+
     await this.bookingRepo.update({ id: booking.id }, rest);
     this.eventEmitter.emit('booking.updated', { uuid, status: rest.status });
     return { status: 'ok', uuid };

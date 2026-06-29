@@ -6,6 +6,7 @@ import { MessageFile } from './entities/message-file.entity';
 import { ConversationsService } from './services/conversations.service';
 import { ConversationsResolver } from './resolvers/conversations.resolver';
 import { ConversationsGateway } from './gateways/conversations.gateway';
+import { BookingClosureListener } from './listeners/booking-closure.listener';
 import { UsersModule } from '../users/users.module';
 import { BookingsModule } from '../bookings/bookings.module';
 import { AuthModule } from '../auth/auth.module';
@@ -17,7 +18,12 @@ import { AuthModule } from '../auth/auth.module';
     BookingsModule,
     AuthModule,
   ],
-  providers: [ConversationsService, ConversationsResolver, ConversationsGateway],
+  providers: [
+    ConversationsService,
+    ConversationsResolver,
+    ConversationsGateway,
+    BookingClosureListener,
+  ],
   exports: [TypeOrmModule, ConversationsService],
 })
 export class ConversationsModule {}
