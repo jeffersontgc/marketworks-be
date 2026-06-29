@@ -62,9 +62,9 @@ const num = (
 // ── Atributos comunes (a casi todos los oficios) ────────────────────────────
 const COMMON: AttrDef[] = [
   num('experiencia_anios', 'Años de experiencia', 'años', { filterable: true }),
-  bool('a_domicilio', '¿Atendés a domicilio?'),
-  bool('emergencias', '¿Atendés emergencias?'),
-  bool('garantia', '¿Ofrecés garantía del trabajo?'),
+  bool('a_domicilio', '¿Atiende a domicilio?'),
+  bool('emergencias', '¿Atiende emergencias?'),
+  bool('garantia', '¿Ofrece garantía del trabajo?'),
   multi('formas_pago', 'Formas de pago', ['Efectivo', 'Transferencia', 'Tarjeta']),
 ];
 
@@ -93,7 +93,7 @@ const DEFS: Record<string, AttrDef[]> = {
       'Comercial',
       'Industrial',
     ]),
-    multi('trabajos', '¿Qué trabajos realizás?', [
+    multi('trabajos', '¿Qué trabajos realiza?', [
       'Instalaciones nuevas',
       'Reparaciones',
       'Cableado',
@@ -101,10 +101,10 @@ const DEFS: Record<string, AttrDef[]> = {
       'Iluminación',
       'Cámaras y redes',
     ]),
-    bool('certificado', '¿Sos electricista certificado?'),
+    bool('certificado', '¿Es electricista certificado?'),
   ],
   'Plomero / Fontanero': [
-    multi('trabajos', '¿Qué trabajos realizás?', [
+    multi('trabajos', '¿Qué trabajos realiza?', [
       'Fugas',
       'Tuberías',
       'Inodoros y grifos',
@@ -115,21 +115,21 @@ const DEFS: Record<string, AttrDef[]> = {
     multi('tipo', 'Tipo de servicio', ['Residencial', 'Comercial']),
   ],
   Carpintero: [
-    multi('trabajos', '¿Qué trabajos realizás?', [
+    multi('trabajos', '¿Qué trabajos realiza?', [
       'Muebles a medida',
       'Closets y cocinas',
       'Puertas',
       'Reparaciones',
       'Estructuras de madera',
     ]),
-    multi('material', 'Materiales que trabajás', [
+    multi('material', 'Materiales que trabaja', [
       'Madera sólida',
       'MDF / melamina',
       'Plywood',
     ]),
   ],
   'Albañil / Constructor': [
-    multi('trabajos', '¿Qué trabajos realizás?', [
+    multi('trabajos', '¿Qué trabajos realiza?', [
       'Muros',
       'Pisos y cerámica',
       'Cimientos',
@@ -146,7 +146,7 @@ const DEFS: Record<string, AttrDef[]> = {
       'Madera',
       'Metal',
     ]),
-    multi('trabajos', '¿Qué incluye tu trabajo?', [
+    multi('trabajos', '¿Qué incluye el trabajo?', [
       'Pintura',
       'Empaste y preparación',
       'Texturizado',
@@ -155,7 +155,7 @@ const DEFS: Record<string, AttrDef[]> = {
   ],
   Soldador: [
     multi('tipo_soldadura', 'Tipo de soldadura', ['Arco', 'MIG', 'TIG']),
-    multi('trabajos', '¿Qué fabricás o reparás?', [
+    multi('trabajos', '¿Qué fabrica o repara?', [
       'Portones y verjas',
       'Estructuras metálicas',
       'Rejas',
@@ -163,16 +163,16 @@ const DEFS: Record<string, AttrDef[]> = {
     ]),
   ],
   Cerrajero: [
-    multi('trabajos', '¿Qué servicios das?', [
+    multi('trabajos', '¿Qué servicios ofrece?', [
       'Apertura de cerraduras',
       'Duplicado de llaves',
       'Cambio de cerraduras',
       'Cerraduras de seguridad',
     ]),
-    bool('atiende_autos', '¿Atendés cerrajería de autos?'),
+    bool('atiende_autos', '¿Atiende cerrajería de autos?'),
   ],
   'Técnico de Aire Acondicionado': [
-    multi('trabajos', '¿Qué servicios das?', [
+    multi('trabajos', '¿Qué servicios ofrece?', [
       'Instalación',
       'Mantenimiento',
       'Recarga de gas',
@@ -186,7 +186,7 @@ const DEFS: Record<string, AttrDef[]> = {
     ]),
   ],
   Jardinero: [
-    multi('trabajos', '¿Qué servicios das?', [
+    multi('trabajos', '¿Qué servicios ofrece?', [
       'Poda',
       'Corte de césped',
       'Diseño y paisajismo',
@@ -195,7 +195,7 @@ const DEFS: Record<string, AttrDef[]> = {
     ]),
   ],
   'Técnico de Electrodomésticos': [
-    multi('equipos', '¿Qué equipos reparás?', [
+    multi('equipos', '¿Qué equipos repara?', [
       'Refrigeradora',
       'Lavadora',
       'Cocina',
@@ -206,7 +206,7 @@ const DEFS: Record<string, AttrDef[]> = {
     multi('trabajos', 'Servicios', ['Reparación', 'Mantenimiento', 'Instalación']),
   ],
   'Fumigador / Control de Plagas': [
-    multi('plagas', '¿Qué plagas controlás?', [
+    multi('plagas', '¿Qué plagas controla?', [
       'Cucarachas',
       'Roedores',
       'Termitas / comején',
@@ -215,19 +215,19 @@ const DEFS: Record<string, AttrDef[]> = {
       'Chinches',
     ]),
     sel('tipo_lugar', 'Tipo de lugar', ['Residencial', 'Comercial', 'Ambos']),
-    bool('productos_organicos', '¿Usás productos orgánicos / pet-friendly?'),
+    bool('productos_organicos', '¿Usa productos orgánicos / pet-friendly?'),
   ],
 
   // ─── TRANSPORTE Y AUTOMOTRIZ ────────────────────────────────────────────────
   'Mecánico Automotriz a Domicilio': [
-    multi('vehiculos', '¿Qué vehículos atendés?', ['Moto', 'Carro', 'Camión']),
+    multi('vehiculos', '¿Qué vehículos atiende?', ['Moto', 'Carro', 'Camión']),
     sel(
       'cilindrada',
       'Cilindrada de motos',
       ['Baja cilindrada', 'Alta cilindrada', 'Ambas'],
       { dependsOnKey: 'vehiculos', dependsOnValue: 'Moto' },
     ),
-    multi('trabajos', '¿Qué trabajos realizás?', [
+    multi('trabajos', '¿Qué trabajos realiza?', [
       'Mantenimiento general',
       'Frenos',
       'Motor',
@@ -235,7 +235,7 @@ const DEFS: Record<string, AttrDef[]> = {
       'Suspensión',
       'Diagnóstico / scanner',
     ]),
-    multi('marcas', 'Marcas en las que te especializás', MARCAS_VEHICULO),
+    multi('marcas', 'Marcas en las que se especializa', MARCAS_VEHICULO),
     multi('transmision', 'Transmisión', ['Mecánica', 'Automática']),
   ],
   'Servicio de Mudanzas y Acarreos': [
@@ -270,7 +270,7 @@ const DEFS: Record<string, AttrDef[]> = {
 
   // ─── CUIDADO (PERSONAS Y MASCOTAS) ──────────────────────────────────────────
   'Niñera / Cuidado Infantil': [
-    multi('edades', '¿Qué edades cuidás?', [
+    multi('edades', '¿Qué edades cuida?', [
       'Bebés (0-2)',
       'Preescolar (3-5)',
       'Escolar (6-12)',
@@ -281,7 +281,7 @@ const DEFS: Record<string, AttrDef[]> = {
       'Apoyo con tareas',
       'Cocina para niños',
     ]),
-    bool('primeros_auxilios', '¿Tenés curso de primeros auxilios?'),
+    bool('primeros_auxilios', '¿Tiene curso de primeros auxilios?'),
   ],
   'Cuidador de Adultos Mayores': [
     multi('servicios', 'Servicios', [
@@ -291,7 +291,7 @@ const DEFS: Record<string, AttrDef[]> = {
       'Cocina',
       'Cuidado nocturno',
     ]),
-    bool('formacion_salud', '¿Tenés formación en salud / enfermería?'),
+    bool('formacion_salud', '¿Tiene formación en salud / enfermería?'),
   ],
   'Personal de Limpieza Doméstica': [
     multi('tipo', 'Tipo de limpieza', [
@@ -307,7 +307,7 @@ const DEFS: Record<string, AttrDef[]> = {
       'Quincenal',
       'Mensual',
     ]),
-    bool('insumos_propios', '¿Llevás tus propios productos?'),
+    bool('insumos_propios', '¿Lleva sus propios productos?'),
   ],
   'Paseador de Perros / Cuidado de Mascotas': [
     multi('servicios', 'Servicios', [
@@ -317,7 +317,7 @@ const DEFS: Record<string, AttrDef[]> = {
       'Visitas a domicilio',
     ]),
     multi('mascotas', 'Mascotas', ['Perros', 'Gatos', 'Otros']),
-    multi('tamano', 'Tamaño que manejás', ['Pequeños', 'Medianos', 'Grandes']),
+    multi('tamano', 'Tamaños que maneja', ['Pequeños', 'Medianos', 'Grandes']),
   ],
 
   // ─── BELLEZA Y CUIDADO PERSONAL ─────────────────────────────────────────────
@@ -330,8 +330,8 @@ const DEFS: Record<string, AttrDef[]> = {
       'Mascarillas',
       'Cejas',
     ]),
-    bool('hace_disenos', '¿Hacés diseños?'),
-    multi('atiende', 'Atendés a', ['Adultos', 'Niños']),
+    bool('hace_disenos', '¿Hace diseños?'),
+    multi('atiende', 'Atiende a', ['Adultos', 'Niños']),
   ],
   'Estilista / Peluquero': [
     multi('servicios', 'Servicios', [
@@ -343,7 +343,7 @@ const DEFS: Record<string, AttrDef[]> = {
       'Alisados',
       'Recogidos de evento',
     ]),
-    multi('genero', 'Atendés', ['Mujer', 'Hombre', 'Unisex']),
+    multi('genero', 'Atiende', ['Mujer', 'Hombre', 'Unisex']),
   ],
   'Manicurista / Pedicurista': [
     multi('servicios', 'Servicios', [
@@ -374,7 +374,7 @@ const DEFS: Record<string, AttrDef[]> = {
       'Caracterización',
       'Quinceañeras',
     ]),
-    bool('incluye_peinado', '¿Incluís peinado?'),
+    bool('incluye_peinado', '¿Incluye peinado?'),
   ],
   'Peluquero / Estilista Canino': [
     multi('servicios', 'Servicios', [
@@ -400,8 +400,8 @@ const DEFS: Record<string, AttrDef[]> = {
   // ─── SALUD Y BIENESTAR ──────────────────────────────────────────────────────
   'Médico General': [
     multi('modalidad', 'Modalidad', ['Presencial', 'A domicilio', 'Teleconsulta']),
-    multi('atiende', 'Atendés a', ['Niños', 'Adultos', 'Adultos mayores']),
-    bool('acepta_seguro', '¿Aceptás seguro médico?'),
+    multi('atiende', 'Atiende a', ['Niños', 'Adultos', 'Adultos mayores']),
+    bool('acepta_seguro', '¿Acepta seguro médico?'),
   ],
   Fisioterapeuta: [
     multi('areas', 'Áreas', [
@@ -448,7 +448,7 @@ const DEFS: Record<string, AttrDef[]> = {
       'Blanqueamiento',
       'Prótesis',
     ]),
-    bool('acepta_seguro', '¿Aceptás seguro?'),
+    bool('acepta_seguro', '¿Acepta seguro?'),
   ],
   'Entrenador Personal / Personal Trainer': [
     multi('objetivos', 'Objetivos', [
@@ -476,7 +476,7 @@ const DEFS: Record<string, AttrDef[]> = {
       'Prótesis',
       'Urgencias',
     ]),
-    bool('acepta_seguro', '¿Aceptás seguro?'),
+    bool('acepta_seguro', '¿Acepta seguro?'),
   ],
   Ortodoncista: [
     multi('aparatos', 'Tratamientos', [
@@ -485,7 +485,7 @@ const DEFS: Record<string, AttrDef[]> = {
       'Ortodoncia invisible / alineadores',
       'Aparatos removibles',
     ]),
-    multi('atiende', 'Atendés a', ['Niños', 'Adultos']),
+    multi('atiende', 'Atiende a', ['Niños', 'Adultos']),
   ],
   Endodoncista: [
     multi('servicios', 'Servicios', [
@@ -494,7 +494,7 @@ const DEFS: Record<string, AttrDef[]> = {
       'Microscopía',
       'Urgencias de dolor',
     ]),
-    bool('acepta_seguro', '¿Aceptás seguro?'),
+    bool('acepta_seguro', '¿Acepta seguro?'),
   ],
   'Podólogo': [
     multi('servicios', 'Servicios', [
@@ -531,7 +531,7 @@ const DEFS: Record<string, AttrDef[]> = {
       'Cirugía menor',
       'Pediátrica',
     ]),
-    bool('acepta_seguro', '¿Aceptás seguro?'),
+    bool('acepta_seguro', '¿Acepta seguro?'),
   ],
   Pediatra: [
     multi('servicios', 'Servicios', [
@@ -541,7 +541,7 @@ const DEFS: Record<string, AttrDef[]> = {
       'Recién nacidos',
     ]),
     multi('modalidad', 'Modalidad', ['Presencial', 'A domicilio', 'Teleconsulta']),
-    bool('acepta_seguro', '¿Aceptás seguro?'),
+    bool('acepta_seguro', '¿Acepta seguro?'),
   ],
   'Psicólogo Clínico': [
     multi('enfoque', 'Enfoque', [
@@ -550,7 +550,7 @@ const DEFS: Record<string, AttrDef[]> = {
       'Humanista',
       'Sistémico',
     ]),
-    multi('atiende', 'Atendés', [
+    multi('atiende', 'Atiende', [
       'Ansiedad',
       'Depresión',
       'Trauma',
@@ -781,7 +781,7 @@ const DEFS: Record<string, AttrDef[]> = {
       'Asesoría a empresas',
       'Riesgos laborales',
     ]),
-    multi('representa', 'Representás a', ['Trabajadores', 'Empresas']),
+    multi('representa', 'Representa a', ['Trabajadores', 'Empresas']),
     bool('primera_consulta_gratis', '¿Primera consulta gratis?'),
   ],
   'Abogado Civil y Comercial': [
@@ -901,7 +901,7 @@ const DEFS: Record<string, AttrDef[]> = {
       'Álbum impreso',
       'Video editado',
     ]),
-    bool('estudio_propio', '¿Contás con estudio propio?'),
+    bool('estudio_propio', '¿Cuenta con estudio propio?'),
   ],
   'Animador de Eventos / DJ': [
     multi('servicios', 'Servicios', [

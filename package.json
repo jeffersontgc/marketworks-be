@@ -29,7 +29,8 @@
     "db:seed:analytics": "ts-node src/database/seeds/analytics-test.seed.ts",
     "db:seed:subscription": "ts-node src/database/seeds/subscription-test.seed.ts",
     "db:seed:conversation": "ts-node src/database/seeds/conversation-test.seed.ts",
-    "db:seed:work-attributes": "ts-node src/database/seeds/work-attributes.seed.ts"
+    "db:seed:work-attributes": "ts-node src/database/seeds/work-attributes.seed.ts",
+    "db:fix:attribute-labels": "ts-node src/database/seeds/fix-attribute-labels.ts"
   },
   "dependencies": {
     "@apollo/server": "^5.5.1",

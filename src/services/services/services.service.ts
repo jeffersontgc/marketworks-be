@@ -26,7 +26,7 @@ import { FetchServicesArgs } from '../dto/fetch-services.args';
 import { SuccessResponse } from '../../utils/models/success';
 
 const SERVICE_RELATIONS = {
-  professional: true,
+  professional: { workType: true, city: true, municipality: true },
   schedules: true,
   coverages: true,
   work: true,
