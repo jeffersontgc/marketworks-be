@@ -27,6 +27,9 @@ import { Subscription } from '../../subscriptions/entities/subscription.entity';
 import { Notification } from '../../notifications/entities/notification.entity';
 import { Message } from '../../conversations/entities/message.entity';
 import { ProfessionalCoverage } from '../entities/professional-coverage.entity';
+import { UserAddress } from '../entities/user-address.entity';
+import { CreateUserAddressInput } from '../dto/create-user-address.input';
+import { UpdateUserAddressInput } from '../dto/update-user-address.input';
 import { CreateCoverageInput } from '../dto/create-coverage.input';
 import { UpdateCoverageInput } from '../dto/update-coverage.input';
 
@@ -53,8 +56,82 @@ export class UsersService {
     private readonly messageRepo: Repository<Message>,
     @InjectRepository(ProfessionalCoverage)
     private readonly coverageRepo: Repository<ProfessionalCoverage>,
+    @InjectRepository(UserAddress)
+    private readonly addressRepo: Repository<UserAddress>,
     private readonly eventEmitter: EventEmitter2,
   ) {}
+
+  // ─── Direcciones del cliente ────────────────────────────────────────────────
+
+  async getMyAddresses(userUuid: string): Promise<UserAddress[]> {
+    const user = await this.userRepo.findOne({ where: { uuid: userUuid } });
+    if (!user) return [];
+    return this.addressRepo.find({
+      where: { userId: user.id },
+      order: { isDefault: 'DESC', createdAt: 'DESC' },
+    });
+  }
+
+  async createAddress(
+    userUuid: string,
+    input: CreateUserAddressInput,
+  ): Promise<SuccessResponse> {
+    const user = await this.userRepo.findOne({ where: { uuid: userUuid } });
+    if (!user) throw new NotFoundException(`Usuario ${userUuid} no existe`);
+
+    // Si es la primera dirección, marcarla por defecto.
+    const count = await this.addressRepo.count({ where: { userId: user.id } });
+    const isDefault = input.isDefault || count === 0;
+    if (isDefault) {
+      await this.addressRepo.update({ userId: user.id }, { isDefault: false });
+    }
+
+    const address = this.addressRepo.create({
+      uuid: uuidv4(),
+      userId: user.id,
+      label: input.label,
+      reference: input.reference,
+      latitude: input.latitude,
+      longitude: input.longitude,
+      isDefault,
+    });
+    const saved = await this.addressRepo.save(address);
+    return { status: 'ok', uuid: saved.uuid };
+  }
+
+  async updateAddress(
+    userUuid: string,
+    input: UpdateUserAddressInput,
+  ): Promise<SuccessResponse> {
+    const user = await this.userRepo.findOne({ where: { uuid: userUuid } });
+    if (!user) throw new NotFoundException(`Usuario ${userUuid} no existe`);
+
+    const { uuid, ...rest } = input;
+    const address = await this.addressRepo.findOne({
+      where: { uuid, userId: user.id },
+    });
+    if (!address) throw new NotFoundException(`Dirección ${uuid} no existe`);
+
+    if (rest.isDefault) {
+      await this.addressRepo.update({ userId: user.id }, { isDefault: false });
+    }
+    await this.addressRepo.update({ id: address.id }, rest);
+    return { status: 'ok', uuid };
+  }
+
+  async removeAddress(
+    userUuid: string,
+    uuid: string,
+  ): Promise<SuccessResponse> {
+    const user = await this.userRepo.findOne({ where: { uuid: userUuid } });
+    if (!user) throw new NotFoundException(`Usuario ${userUuid} no existe`);
+    const address = await this.addressRepo.findOne({
+      where: { uuid, userId: user.id },
+    });
+    if (!address) throw new NotFoundException(`Dirección ${uuid} no existe`);
+    await this.addressRepo.softDelete({ id: address.id });
+    return { status: 'ok', uuid };
+  }
 
   /** True si el usuario tiene un plan Pro activo (ACTIVE o TRIALING). */
   private async isProUser(userId: number): Promise<boolean> {
@@ -183,6 +260,26 @@ export class UsersService {
         { userId },
       )
       .getCount();
+  }
+
+  /**
+   * Resumen de reputación del profesional (promedio y cantidad de reseñas),
+   * calculado en vivo desde la tabla `reviews`.
+   */
+  async getRatingSummary(
+    userId: number,
+  ): Promise<{ avgRating: number; reviewsCount: number }> {
+    const rows: { avg: number; count: number }[] =
+      await this.userRepo.manager.query(
+        `SELECT COALESCE(AVG(rating), 0)::float AS avg, COUNT(*)::int AS count
+         FROM reviews WHERE professional_id = $1 AND "deletedAt" IS NULL`,
+        [userId],
+      );
+    const r = rows?.[0] ?? { avg: 0, count: 0 };
+    return {
+      avgRating: Math.round(Number(r.avg) * 10) / 10,
+      reviewsCount: Number(r.count),
+    };
   }
 
   /**

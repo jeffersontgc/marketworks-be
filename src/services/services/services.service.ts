@@ -1,18 +1,37 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, ILike, In } from 'typeorm';
+import {
+  Repository,
+  ILike,
+  In,
+  Between,
+  MoreThanOrEqual,
+  LessThanOrEqual,
+} from 'typeorm';
 import { v4 as uuidv4 } from 'uuid';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 
 import { Service } from '../entities/service.entity';
 import { ServiceSchedule } from '../entities/service-schedule.entity';
+import { ServiceAttributeValue } from '../entities/service-attribute-value.entity';
 import { ProfessionalCoverage } from '../../users/entities/professional-coverage.entity';
 import { User } from '../../users/entities/user.entity';
+import { Work } from '../../works/entities/work.entity';
+import { WorkAttribute } from '../../works/entities/work-attribute.entity';
 import { CreateServiceInput } from '../dto/create-service.input';
 import { UpdateServiceInput } from '../dto/update-service.input';
 import { ServiceScheduleInput } from '../dto/service-schedule.input';
+import { ServiceAttributeValueInput } from '../dto/service-attribute-value.input';
 import { FetchServicesArgs } from '../dto/fetch-services.args';
 import { SuccessResponse } from '../../utils/models/success';
+
+const SERVICE_RELATIONS = {
+  professional: true,
+  schedules: true,
+  coverages: true,
+  work: true,
+  attributeValues: { attribute: true },
+} as const;
 
 @Injectable()
 export class ServicesService {
@@ -21,10 +40,16 @@ export class ServicesService {
     private readonly serviceRepo: Repository<Service>,
     @InjectRepository(ServiceSchedule)
     private readonly scheduleRepo: Repository<ServiceSchedule>,
+    @InjectRepository(ServiceAttributeValue)
+    private readonly attrValueRepo: Repository<ServiceAttributeValue>,
     @InjectRepository(ProfessionalCoverage)
     private readonly coverageRepo: Repository<ProfessionalCoverage>,
     @InjectRepository(User)
     private readonly userRepo: Repository<User>,
+    @InjectRepository(Work)
+    private readonly workRepo: Repository<Work>,
+    @InjectRepository(WorkAttribute)
+    private readonly workAttrRepo: Repository<WorkAttribute>,
     private readonly eventEmitter: EventEmitter2,
   ) {}
 
@@ -72,21 +97,226 @@ export class ServicesService {
     await this.scheduleRepo.save(rows);
   }
 
+  /**
+   * Reemplaza los valores de atributos del servicio. Solo guarda valores no
+   * vacíos cuyo `key` exista entre los atributos del oficio (workId).
+   */
+  private async replaceAttributeValues(
+    serviceId: number,
+    workId: number | null | undefined,
+    attributes: ServiceAttributeValueInput[],
+  ): Promise<void> {
+    await this.attrValueRepo.delete({ serviceId });
+    if (!attributes.length || !workId) return;
+
+    const defs = await this.workAttrRepo.find({ where: { workId } });
+    const byKey = new Map(defs.map((d) => [d.key, d]));
+
+    const rows: ServiceAttributeValue[] = [];
+    for (const a of attributes) {
+      const def = byKey.get(a.key);
+      if (!def) continue; // ignora claves desconocidas
+
+      const hasOptions = !!a.optionValues && a.optionValues.length > 0;
+      const hasValue =
+        hasOptions ||
+        (a.valueText != null && a.valueText !== '') ||
+        a.valueNumber != null ||
+        a.valueBool != null;
+      if (!hasValue) continue; // todo es opcional: no guardar vacíos
+
+      rows.push(
+        this.attrValueRepo.create({
+          uuid: uuidv4(),
+          serviceId,
+          attributeId: def.id,
+          attributeKey: def.key,
+          optionValues: hasOptions ? a.optionValues : undefined,
+          valueText: a.valueText ?? undefined,
+          valueNumber: a.valueNumber ?? undefined,
+          valueBool: a.valueBool ?? undefined,
+        }),
+      );
+    }
+    if (rows.length) await this.attrValueRepo.save(rows);
+  }
+
+  /**
+   * IDs de servicios que cumplen TODOS los filtros de atributos (option +
+   * numérico + booleano). Un servicio debe tener una fila que satisfaga cada
+   * atributo filtrado (AND entre atributos distintos).
+   */
+  private async serviceIdsMatchingAttributes(
+    options: { key: string; values: string[] }[],
+    numerics: { key: string; min?: number; max?: number }[],
+    booleans: { key: string; value: boolean }[],
+  ): Promise<number[]> {
+    const conditions: string[] = [];
+    const params: Record<string, unknown> = {};
+    const keys = new Set<string>();
+
+    options
+      .filter((f) => f.values && f.values.length > 0)
+      .forEach((f, i) => {
+        conditions.push(
+          `(sav.attribute_key = :ok${i} AND sav.option_values && (:ov${i})::text[])`,
+        );
+        params[`ok${i}`] = f.key;
+        params[`ov${i}`] = f.values;
+        keys.add(f.key);
+      });
+
+    numerics
+      .filter((f) => f.min != null || f.max != null)
+      .forEach((f, i) => {
+        const parts = [`sav.attribute_key = :nk${i}`];
+        if (f.min != null) {
+          parts.push(`sav.value_number >= :nmin${i}`);
+          params[`nmin${i}`] = f.min;
+        }
+        if (f.max != null) {
+          parts.push(`sav.value_number <= :nmax${i}`);
+          params[`nmax${i}`] = f.max;
+        }
+        conditions.push(`(${parts.join(' AND ')})`);
+        params[`nk${i}`] = f.key;
+        keys.add(f.key);
+      });
+
+    booleans.forEach((f, i) => {
+      conditions.push(`(sav.attribute_key = :bk${i} AND sav.value_bool = :bv${i})`);
+      params[`bk${i}`] = f.key;
+      params[`bv${i}`] = f.value;
+      keys.add(f.key);
+    });
+
+    if (conditions.length === 0) return [];
+
+    const qb = this.attrValueRepo
+      .createQueryBuilder('sav')
+      .select('sav.service_id', 'service_id')
+      .where(conditions.join(' OR '), params)
+      .groupBy('sav.service_id')
+      .having('COUNT(DISTINCT sav.attribute_key) = :n', { n: keys.size });
+
+    const rows = await qb.getRawMany<{ service_id: string }>();
+    return rows.map((r) => Number(r.service_id));
+  }
+
+  /**
+   * IDs de profesionales que cumplen filtros calculados (calificación promedio
+   * mínima e idiomas). Devuelve null si no hay ninguno de esos filtros.
+   */
+  private async professionalIdsMatching(
+    minRating?: number,
+    languages?: string[],
+  ): Promise<number[] | null> {
+    let ratingIds: number[] | null = null;
+    let langIds: number[] | null = null;
+
+    if (minRating != null) {
+      const rows: { professional_id: string }[] =
+        await this.serviceRepo.manager.query(
+          `SELECT professional_id FROM reviews WHERE "deletedAt" IS NULL GROUP BY professional_id HAVING AVG(rating) >= $1`,
+          [minRating],
+        );
+      ratingIds = rows.map((r) => Number(r.professional_id));
+    }
+
+    if (languages && languages.length > 0) {
+      const rows: { id: string }[] = await this.serviceRepo.manager.query(
+        `SELECT id FROM users WHERE languages && $1::text[]`,
+        [languages],
+      );
+      langIds = rows.map((r) => Number(r.id));
+    }
+
+    if (ratingIds != null && langIds != null) {
+      const set = new Set(langIds);
+      return ratingIds.filter((id) => set.has(id));
+    }
+    return ratingIds ?? langIds;
+  }
+
   async findAll(args: FetchServicesArgs) {
-    const { page, take, search, professionalUuid } = args;
+    const {
+      page,
+      take,
+      search,
+      professionalUuid,
+      workUuid,
+      attributeFilters,
+      numericFilters,
+      booleanFilters,
+      verifiedOnly,
+      bilingual,
+      handlesEmergencies,
+      languages,
+      cityUuid,
+      municipalityUuid,
+      minRating,
+      priceTypes,
+      minPrice,
+      maxPrice,
+      onlyActive,
+    } = args;
     const skip = (page - 1) * take;
 
+    const emptyPage = () => ({
+      data: [],
+      total: 0,
+      currentPage: page,
+      prevPage: null,
+      nextPage: null,
+      lastPage: 0,
+    });
+
     const where: any = {};
-    if (search) {
-      where.title = ILike(`%${search}%`);
+    if (search) where.title = ILike(`%${search}%`);
+    if (workUuid) where.work = { uuid: workUuid };
+    if (onlyActive) where.isActive = true;
+
+    // Filtros del profesional por igualdad / relación.
+    const proWhere: any = {};
+    if (professionalUuid) proWhere.uuid = professionalUuid;
+    if (verifiedOnly) proWhere.isVerified = true;
+    if (bilingual) proWhere.isBilingual = true;
+    if (handlesEmergencies) proWhere.handlesEmergencies = true;
+    if (cityUuid) proWhere.city = { uuid: cityUuid };
+    if (municipalityUuid) proWhere.municipality = { uuid: municipalityUuid };
+    if (Object.keys(proWhere).length > 0) where.professional = proWhere;
+
+    // Precio.
+    if (priceTypes && priceTypes.length > 0) where.priceType = In(priceTypes);
+    if (minPrice != null && maxPrice != null)
+      where.basePrice = Between(minPrice, maxPrice);
+    else if (minPrice != null) where.basePrice = MoreThanOrEqual(minPrice);
+    else if (maxPrice != null) where.basePrice = LessThanOrEqual(maxPrice);
+
+    // Filtros por atributos (option / numérico / booleano).
+    const opts = attributeFilters ?? [];
+    const nums = numericFilters ?? [];
+    const bools = booleanFilters ?? [];
+    const hasAttrFilters =
+      opts.some((f) => f.values && f.values.length > 0) ||
+      nums.some((f) => f.min != null || f.max != null) ||
+      bools.length > 0;
+    if (hasAttrFilters) {
+      const ids = await this.serviceIdsMatchingAttributes(opts, nums, bools);
+      if (ids.length === 0) return emptyPage();
+      where.id = In(ids);
     }
-    if (professionalUuid) {
-      where.professional = { uuid: professionalUuid };
+
+    // Filtros del profesional calculados (calificación / idiomas).
+    const profIds = await this.professionalIdsMatching(minRating, languages);
+    if (profIds != null) {
+      if (profIds.length === 0) return emptyPage();
+      where.professionalId = In(profIds);
     }
 
     const [data, total] = await this.serviceRepo.findAndCount({
       where,
-      relations: { professional: true, schedules: true, coverages: true },
+      relations: SERVICE_RELATIONS,
       skip,
       take,
       order: { createdAt: 'DESC' },
@@ -106,14 +336,24 @@ export class ServicesService {
   async findOne(uuid: string): Promise<Service> {
     const service = await this.serviceRepo.findOne({
       where: { uuid },
-      relations: { professional: true, schedules: true, coverages: true },
+      relations: SERVICE_RELATIONS,
     });
     if (!service) throw new NotFoundException(`Service ${uuid} no encontrado`);
     return service;
   }
 
+  private async resolveWorkId(
+    workUuid?: string,
+  ): Promise<number | undefined> {
+    if (!workUuid) return undefined;
+    const work = await this.workRepo.findOne({ where: { uuid: workUuid } });
+    if (!work) throw new NotFoundException(`Oficio ${workUuid} no existe`);
+    return work.id;
+  }
+
   async create(args: CreateServiceInput): Promise<SuccessResponse> {
-    const { professionalUuid, schedules, coverageUuids, ...rest } = args;
+    const { professionalUuid, schedules, coverageUuids, workUuid, attributes, ...rest } =
+      args;
 
     const professional = await this.userRepo.findOne({
       where: { uuid: professionalUuid },
@@ -124,10 +364,13 @@ export class ServicesService {
       );
     }
 
+    const workId = await this.resolveWorkId(workUuid);
+
     const service = this.serviceRepo.create({
       ...rest,
       uuid: uuidv4(),
       professional,
+      workId,
     });
 
     const saved = await this.serviceRepo.save(service);
@@ -137,14 +380,27 @@ export class ServicesService {
     if (coverageUuids && coverageUuids.length > 0) {
       await this.setServiceCoverages(saved.id, professional.id, coverageUuids);
     }
+    if (attributes && attributes.length > 0) {
+      await this.replaceAttributeValues(saved.id, workId, attributes);
+    }
     this.eventEmitter.emit('service.created', { uuid: saved.uuid });
     return { status: 'ok', uuid: saved.uuid };
   }
 
   async update(args: UpdateServiceInput): Promise<SuccessResponse> {
-    const { uuid, schedules, coverageUuids, ...rest } = args;
+    const { uuid, schedules, coverageUuids, workUuid, attributes, ...rest } =
+      args;
     const service = await this.findOne(uuid);
-    await this.serviceRepo.update({ id: service.id }, rest);
+
+    const workId =
+      workUuid !== undefined
+        ? await this.resolveWorkId(workUuid)
+        : service.workId;
+
+    await this.serviceRepo.update(
+      { id: service.id },
+      { ...rest, ...(workUuid !== undefined ? { workId } : {}) },
+    );
     if (schedules) {
       await this.replaceSchedules(service.id, schedules);
     }
@@ -154,6 +410,9 @@ export class ServicesService {
         service.professionalId,
         coverageUuids,
       );
+    }
+    if (attributes) {
+      await this.replaceAttributeValues(service.id, workId, attributes);
     }
     this.eventEmitter.emit('service.updated', { uuid });
     return { status: 'ok', uuid };

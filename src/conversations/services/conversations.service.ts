@@ -12,7 +12,9 @@ import { Conversation } from '../entities/conversation.entity';
 import { Message } from '../entities/message.entity';
 import { MessageFile } from '../entities/message-file.entity';
 import { Booking } from '../../bookings/entities/booking.entity';
+import { Service } from '../../services/entities/service.entity';
 import { User } from '../../users/entities/user.entity';
+import { UserAddress } from '../../users/entities/user-address.entity';
 import { CreateConversationInput } from '../dto/create-conversation.input';
 import { CreateMessageInput } from '../dto/create-message.input';
 import { FetchConversationsArgs } from '../dto/fetch-conversations.args';
@@ -30,10 +32,101 @@ export class ConversationsService {
     private readonly fileRepo: Repository<MessageFile>,
     @InjectRepository(Booking)
     private readonly bookingRepo: Repository<Booking>,
+    @InjectRepository(Service)
+    private readonly serviceRepo: Repository<Service>,
+    @InjectRepository(UserAddress)
+    private readonly addressRepo: Repository<UserAddress>,
     @InjectRepository(User)
     private readonly userRepo: Repository<User>,
     private readonly eventEmitter: EventEmitter2,
   ) {}
+
+  /**
+   * Punto único para que un CLIENTE contacte a un profesional desde un
+   * servicio. Reutiliza la conversación abierta si ya existe; si no, crea la
+   * solicitud (booking PENDING con datos del servicio) + la conversación.
+   * Devuelve el uuid de la conversación.
+   */
+  async contactProfessional(
+    clientUuid: string,
+    serviceUuid: string,
+    scheduledDate?: string,
+    addressUuid?: string,
+  ): Promise<SuccessResponse> {
+    const service = await this.serviceRepo.findOne({
+      where: { uuid: serviceUuid },
+      relations: { professional: true },
+    });
+    if (!service) throw new NotFoundException(`Servicio ${serviceUuid} no existe`);
+    const professional = service.professional;
+    if (!professional)
+      throw new NotFoundException('El servicio no tiene profesional asignado');
+
+    const client = await this.userRepo.findOne({ where: { uuid: clientUuid } });
+    if (!client) throw new NotFoundException(`Cliente ${clientUuid} no existe`);
+    if (client.id === professional.id)
+      throw new ForbiddenException('No podés contactarte a vos mismo.');
+
+    // Dedup: conversación abierta con ese profesional por ese servicio.
+    const existing = await this.conversationRepo
+      .createQueryBuilder('c')
+      .innerJoin('c.booking', 'b')
+      .where('c.client_id = :cid', { cid: client.id })
+      .andWhere('c.professional_id = :pid', { pid: professional.id })
+      .andWhere('c.is_closed = false')
+      .andWhere('b.service_id = :sid', { sid: service.id })
+      .orderBy('c.createdAt', 'DESC')
+      .getOne();
+    if (existing) return { status: 'ok', uuid: existing.uuid };
+
+    // Dirección elegida por el cliente (obligatoria para ubicar el trabajo).
+    let address: string | undefined;
+    let latitude: number | undefined;
+    let longitude: number | undefined;
+    if (addressUuid) {
+      const addr = await this.addressRepo.findOne({
+        where: { uuid: addressUuid, userId: client.id },
+      });
+      if (addr) {
+        address =
+          [addr.label, addr.reference].filter(Boolean).join(' — ') || undefined;
+        latitude = addr.latitude;
+        longitude = addr.longitude;
+      }
+    }
+
+    const scheduledAt = scheduledDate ? new Date(scheduledDate) : new Date();
+
+    // Crear solicitud (booking PENDING) con datos del servicio.
+    const booking = await this.bookingRepo.save(
+      this.bookingRepo.create({
+        uuid: uuidv4(),
+        client,
+        professional,
+        service,
+        title: service.title,
+        description: service.description ?? 'Solicitud de contacto del cliente.',
+        scheduledAt,
+        address,
+        latitude,
+        longitude,
+        totalPrice: service.basePrice ?? 0,
+        status: BookingStatus.PENDING,
+      }),
+    );
+    this.eventEmitter.emit('booking.created', { uuid: booking.uuid });
+
+    const conversation = await this.conversationRepo.save(
+      this.conversationRepo.create({
+        uuid: uuidv4(),
+        booking,
+        client,
+        professional,
+      }),
+    );
+    this.eventEmitter.emit('conversation.created', { uuid: conversation.uuid });
+    return { status: 'ok', uuid: conversation.uuid };
+  }
 
   async findAll(args: FetchConversationsArgs) {
     const { page, take, userUuid } = args;

@@ -9,6 +9,7 @@ import { ConversationsGateway } from './gateways/conversations.gateway';
 import { BookingClosureListener } from './listeners/booking-closure.listener';
 import { UsersModule } from '../users/users.module';
 import { BookingsModule } from '../bookings/bookings.module';
+import { ServicesModule } from '../services/services.module';
 import { AuthModule } from '../auth/auth.module';
 
 @Module({
@@ -16,6 +17,7 @@ import { AuthModule } from '../auth/auth.module';
     TypeOrmModule.forFeature([Conversation, Message, MessageFile]),
     UsersModule,
     BookingsModule,
+    ServicesModule,
     AuthModule,
   ],
   providers: [

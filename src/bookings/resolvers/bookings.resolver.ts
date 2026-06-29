@@ -1,5 +1,6 @@
-import { Resolver, Query, Mutation, Args } from '@nestjs/graphql';
+import { Resolver, Query, Mutation, Args, Int } from '@nestjs/graphql';
 import { Booking } from '../entities/booking.entity';
+import { Review } from '../entities/review.entity';
 import { BookingsService } from '../services/bookings.service';
 import { BookingsPaginated } from '../models/bookings';
 import { CreateBookingInput } from '../dto/create-booking.input';
@@ -21,6 +22,16 @@ export class BookingsResolver {
   @Query(() => Booking, { name: 'booking' })
   findOne(@Args('uuid', { type: () => String }) uuid: string) {
     return this.bookingsService.findOne(uuid);
+  }
+
+  /** Reseñas públicas recibidas por un profesional. */
+  @Query(() => [Review], { name: 'reviews' })
+  reviews(
+    @Args('professionalUuid', { type: () => String }) professionalUuid: string,
+    @Args('take', { type: () => Int, nullable: true, defaultValue: 20 })
+    take: number,
+  ) {
+    return this.bookingsService.findReviews(professionalUuid, take);
   }
 
   @Mutation(() => SuccessResponse)

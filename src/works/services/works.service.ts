@@ -39,7 +39,13 @@ export class WorksService {
   }
 
   async findOne(uuid: string): Promise<Work> {
-    const work = await this.workRepo.findOne({ where: { uuid } });
+    const work = await this.workRepo.findOne({
+      where: { uuid },
+      relations: { attributes: { options: true } },
+      order: {
+        attributes: { sortOrder: 'ASC', options: { sortOrder: 'ASC' } },
+      },
+    });
     if (!work)
       throw new NotFoundException(`Work con uuid ${uuid} no encontrado`);
     return work;

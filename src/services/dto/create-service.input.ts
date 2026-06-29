@@ -9,6 +9,7 @@ import {
 } from 'class-validator';
 import { Type } from 'class-transformer';
 import { ServiceScheduleInput } from './service-schedule.input';
+import { ServiceAttributeValueInput } from './service-attribute-value.input';
 
 @InputType()
 export class CreateServiceInput {
@@ -46,6 +47,20 @@ export class CreateServiceInput {
   @IsUUID()
   @Field(() => String)
   professionalUuid: string;
+
+  /** UUID del oficio (Work) al que pertenece el servicio. */
+  @IsOptional()
+  @IsUUID()
+  @Field(() => String, { nullable: true })
+  workUuid?: string;
+
+  /** Valores de los atributos especializados del oficio. */
+  @IsOptional()
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => ServiceAttributeValueInput)
+  @Field(() => [ServiceAttributeValueInput], { nullable: true })
+  attributes?: ServiceAttributeValueInput[];
 
   /** Horario de atención por día (lunes a domingo). */
   @IsOptional()

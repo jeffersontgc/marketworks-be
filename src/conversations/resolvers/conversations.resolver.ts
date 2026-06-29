@@ -26,6 +26,24 @@ export class ConversationsResolver {
     return this.conversationsService.create(input);
   }
 
+  /** El cliente contacta a un profesional desde un servicio (1 sola llamada). */
+  @Mutation(() => SuccessResponse)
+  contactProfessional(
+    @Args('clientUuid', { type: () => String }) clientUuid: string,
+    @Args('serviceUuid', { type: () => String }) serviceUuid: string,
+    @Args('scheduledDate', { type: () => String, nullable: true })
+    scheduledDate?: string,
+    @Args('addressUuid', { type: () => String, nullable: true })
+    addressUuid?: string,
+  ) {
+    return this.conversationsService.contactProfessional(
+      clientUuid,
+      serviceUuid,
+      scheduledDate,
+      addressUuid,
+    );
+  }
+
   @Mutation(() => SuccessResponse)
   async sendMessage(@Args('input') input: CreateMessageInput): Promise<SuccessResponse> {
     const message = await this.conversationsService.sendMessage(input);

@@ -6,6 +6,7 @@ import {
   ResolveField,
   Parent,
   Int,
+  Float,
 } from '@nestjs/graphql';
 import { UseGuards } from '@nestjs/common';
 import { User } from '../entities/user.entity';
@@ -19,6 +20,9 @@ import { CreateUserDocInput } from '../dto/create-user-doc.input';
 import { CreateCoverageInput } from '../dto/create-coverage.input';
 import { UpdateCoverageInput } from '../dto/update-coverage.input';
 import { ProfessionalCoverage } from '../entities/professional-coverage.entity';
+import { UserAddress } from '../entities/user-address.entity';
+import { CreateUserAddressInput } from '../dto/create-user-address.input';
+import { UpdateUserAddressInput } from '../dto/update-user-address.input';
 import { FetchUsersArgs } from '../dto/fetch-users.args';
 import { SuccessResponse } from '../../utils/models/success';
 import { Subscription } from '../../subscriptions/entities/subscription.entity';
@@ -106,6 +110,41 @@ export class UsersResolver {
     return this.usersService.removeCoverage(user.uuid, uuid);
   }
 
+  // ─── Direcciones del cliente ────────────────────────────────────────────────
+
+  @Query(() => [UserAddress], { name: 'myAddresses' })
+  @UseGuards(GqlAuthGuard)
+  myAddresses(@CurrentUser() user: ValidatedUser) {
+    return this.usersService.getMyAddresses(user.uuid);
+  }
+
+  @Mutation(() => SuccessResponse)
+  @UseGuards(GqlAuthGuard)
+  createAddress(
+    @CurrentUser() user: ValidatedUser,
+    @Args('input') input: CreateUserAddressInput,
+  ) {
+    return this.usersService.createAddress(user.uuid, input);
+  }
+
+  @Mutation(() => SuccessResponse)
+  @UseGuards(GqlAuthGuard)
+  updateAddress(
+    @CurrentUser() user: ValidatedUser,
+    @Args('input') input: UpdateUserAddressInput,
+  ) {
+    return this.usersService.updateAddress(user.uuid, input);
+  }
+
+  @Mutation(() => SuccessResponse)
+  @UseGuards(GqlAuthGuard)
+  removeAddress(
+    @CurrentUser() user: ValidatedUser,
+    @Args('uuid', { type: () => String }) uuid: string,
+  ) {
+    return this.usersService.removeAddress(user.uuid, uuid);
+  }
+
   // Suscripción del usuario (null si no tiene). Permite a `me` saber si es Pro.
   @ResolveField(() => Subscription, { name: 'subscription', nullable: true })
   subscription(@Parent() user: User) {
@@ -122,6 +161,18 @@ export class UsersResolver {
   @ResolveField(() => Int, { name: 'unreadMessages' })
   unreadMessages(@Parent() user: User) {
     return this.usersService.getUnreadMessagesCount(user.id);
+  }
+
+  // Calificación promedio del profesional (0 si no tiene reseñas).
+  @ResolveField(() => Float, { name: 'rating' })
+  async rating(@Parent() user: User) {
+    return (await this.usersService.getRatingSummary(user.id)).avgRating;
+  }
+
+  // Cantidad de reseñas recibidas.
+  @ResolveField(() => Int, { name: 'reviewsCount' })
+  async reviewsCount(@Parent() user: User) {
+    return (await this.usersService.getRatingSummary(user.id)).reviewsCount;
   }
 
   @Query(() => UsersPaginated, { name: 'users' })

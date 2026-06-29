@@ -9,6 +9,7 @@ import {
   OneToMany,
 } from 'typeorm';
 import { User } from '../../users/entities/user.entity';
+import { WorkAttribute } from './work-attribute.entity';
 
 @Entity({ name: 'works' })
 @ObjectType()
@@ -47,4 +48,9 @@ export class Work {
 
   @OneToMany(() => User, (user) => user.workType)
   users?: User[];
+
+  /** Atributos especializados de este oficio (formulario dinámico + filtros). */
+  @OneToMany(() => WorkAttribute, (attr) => attr.work)
+  @Field(() => [WorkAttribute], { nullable: 'items' })
+  attributes?: WorkAttribute[];
 }

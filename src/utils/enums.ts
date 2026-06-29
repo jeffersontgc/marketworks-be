@@ -72,6 +72,14 @@ export enum VerificationStatus {
   REJECTED = 'REJECTED',
 }
 
+export enum WorkAttributeType {
+  SINGLE_SELECT = 'SINGLE_SELECT',
+  MULTI_SELECT = 'MULTI_SELECT',
+  BOOLEAN = 'BOOLEAN',
+  NUMBER = 'NUMBER',
+  TEXT = 'TEXT',
+}
+
 export enum DayOfWeek {
   MONDAY = 'MONDAY',
   TUESDAY = 'TUESDAY',
@@ -94,3 +102,4 @@ registerEnumType(SubscriptionStatus, { name: 'SubscriptionStatus' });
 registerEnumType(UserRole, { name: 'UserRole' });
 registerEnumType(VerificationStatus, { name: 'VerificationStatus' });
 registerEnumType(DayOfWeek, { name: 'DayOfWeek' });
+registerEnumType(WorkAttributeType, { name: 'WorkAttributeType' });

@@ -83,6 +83,45 @@ enum DayOfWeek {
   SUNDAY
 }
 
+type WorkAttributeOption {
+  uuid: String!
+  value: String!
+  label: String!
+  sortOrder: Int!
+}
+
+type WorkAttribute {
+  uuid: String!
+  key: String!
+  label: String!
+  type: WorkAttributeType!
+  helpText: String
+  unit: String
+  isFilterable: Boolean!
+  sortOrder: Int!
+  dependsOnKey: String
+  dependsOnValue: String
+  options: [WorkAttributeOption]!
+}
+
+enum WorkAttributeType {
+  SINGLE_SELECT
+  MULTI_SELECT
+  BOOLEAN
+  NUMBER
+  TEXT
+}
+
+type ServiceAttributeValue {
+  uuid: String!
+  attributeKey: String!
+  optionValues: [String]
+  valueText: String
+  valueNumber: Float
+  valueBool: Boolean
+  attribute: WorkAttribute
+}
+
 type Service {
   uuid: String!
   title: String!
@@ -95,7 +134,9 @@ type Service {
   createdAt: DateTime!
   updatedAt: DateTime!
   professional: User!
+  work: Work
   schedules: [ServiceSchedule]!
+  attributeValues: [ServiceAttributeValue]!
   coverages: [ProfessionalCoverage]!
 }
 
@@ -292,6 +333,8 @@ type User {
   subscription: Subscription
   unreadNotifications: Int!
   unreadMessages: Int!
+  rating: Float!
+  reviewsCount: Int!
 }
 
 enum VerificationStatus {
@@ -314,6 +357,7 @@ type Work {
   iconUrl: String
   createdAt: DateTime!
   updatedAt: DateTime!
+  attributes: [WorkAttribute]!
 }
 
 type WorksPaginated {
@@ -499,6 +543,7 @@ type Query {
   me: User!
   myDocuments: [UserDoc!]!
   myCoverages: [ProfessionalCoverage!]!
+  myAddresses: [UserAddress!]!
   users(page: Int! = 1, take: Int! = 20, search: String, workTypeUuid: String): UsersPaginated!
   user(uuid: String!): User!
   cities: [City!]!
@@ -507,10 +552,11 @@ type Query {
   municipality(uuid: String!): Municipality
   works(page: Int! = 1, take: Int! = 20, search: String): WorksPaginated!
   work(uuid: String!): Work!
-  services(page: Int! = 1, take: Int! = 20, search: String, professionalUuid: String): ServicesPaginated!
+  services(page: Int! = 1, take: Int! = 20, search: String, professionalUuid: String, workUuid: String, attributeFilters: [ServiceAttributeFilterInput!], numericFilters: [ServiceAttributeNumericFilterInput!], booleanFilters: [ServiceAttributeBooleanFilterInput!], verifiedOnly: Boolean, bilingual: Boolean, handlesEmergencies: Boolean, languages: [String!], cityUuid: String, municipalityUuid: String, minRating: Float, priceTypes: [String!], minPrice: Float, maxPrice: Float, onlyActive: Boolean): ServicesPaginated!
   service(uuid: String!): Service!
   bookings(page: Int! = 1, take: Int! = 20, status: BookingStatus, clientUuid: String, professionalUuid: String): BookingsPaginated!
   booking(uuid: String!): Booking!
+  reviews(professionalUuid: String!, take: Int = 20): [Review!]!
   conversations(page: Int! = 1, take: Int! = 20, userUuid: String): ConversationsPaginated!
   conversation(uuid: String!): Conversation!
   notifications(page: Int! = 1, take: Int! = 20, userUuid: String!, isRead: Boolean): NotificationsPaginated!
@@ -527,6 +573,22 @@ type Query {
   professionalMonthlyTrend(professionalUuid: String!): [AnalyticsProfessionalMonthly!]!
 }
 
+input ServiceAttributeFilterInput {
+  key: String!
+  values: [String!]!
+}
+
+input ServiceAttributeNumericFilterInput {
+  key: String!
+  min: Float
+  max: Float
+}
+
+input ServiceAttributeBooleanFilterInput {
+  key: String!
+  value: Boolean!
+}
+
 type Mutation {
   registerClient(input: RegisterInput!): AuthResponse!
   registerProfessional(input: RegisterInput!): AuthResponse!
@@ -540,6 +602,9 @@ type Mutation {
   createCoverage(input: CreateCoverageInput!): SuccessResponse!
   updateCoverage(input: UpdateCoverageInput!): SuccessResponse!
   removeCoverage(uuid: String!): SuccessResponse!
+  createAddress(input: CreateUserAddressInput!): SuccessResponse!
+  updateAddress(input: UpdateUserAddressInput!): SuccessResponse!
+  removeAddress(uuid: String!): SuccessResponse!
   createUser(input: CreateUserInput!): SuccessResponse!
   updateUser(input: UpdateUserInput!): SuccessResponse!
   removeUser(uuid: String!): SuccessResponse!
@@ -556,6 +621,7 @@ type Mutation {
   createReview(input: CreateReviewInput!): SuccessResponse!
   createUserReport(input: CreateUserReportInput!): SuccessResponse!
   createConversation(input: CreateConversationInput!): SuccessResponse!
+  contactProfessional(clientUuid: String!, serviceUuid: String!, scheduledDate: String, addressUuid: String): SuccessResponse!
   sendMessage(input: CreateMessageInput!): SuccessResponse!
   markConversationAsRead(conversationUuid: String!, userUuid: String!): SuccessResponse!
   respondToOffer(messageUuid: String!, userUuid: String!, accept: Boolean!): SuccessResponse!
@@ -628,6 +694,23 @@ input UpdateCoverageInput {
   radiusKm: Float
 }
 
+input CreateUserAddressInput {
+  label: String
+  reference: String
+  latitude: Float!
+  longitude: Float!
+  isDefault: Boolean
+}
+
+input UpdateUserAddressInput {
+  uuid: String!
+  label: String
+  reference: String
+  latitude: Float
+  longitude: Float
+  isDefault: Boolean
+}
+
 input CreateUserInput {
   firstname: String!
   lastname: String!
@@ -682,8 +765,18 @@ input CreateServiceInput {
   basePrice: Float
   currency: String
   professionalUuid: String!
+  workUuid: String
+  attributes: [ServiceAttributeValueInput!]
   schedules: [ServiceScheduleInput!]
   coverageUuids: [String!]
+}
+
+input ServiceAttributeValueInput {
+  key: String!
+  optionValues: [String!]
+  valueText: String
+  valueNumber: Float
+  valueBool: Boolean
 }
 
 input ServiceScheduleInput {
@@ -702,7 +795,9 @@ input UpdateServiceInput {
   basePrice: Float
   currency: String
   isActive: Boolean
+  workUuid: String
   schedules: [ServiceScheduleInput!]
+  attributes: [ServiceAttributeValueInput!]
   coverageUuids: [String!]
 }
 

@@ -15,7 +15,9 @@ import {
 import { User } from '../../users/entities/user.entity';
 import { Booking } from '../../bookings/entities/booking.entity';
 import { ServiceSchedule } from './service-schedule.entity';
+import { ServiceAttributeValue } from './service-attribute-value.entity';
 import { ProfessionalCoverage } from '../../users/entities/professional-coverage.entity';
+import { Work } from '../../works/entities/work.entity';
 
 @Entity({ name: 'services' })
 @ObjectType()
@@ -31,6 +33,11 @@ export class Service {
   @Column({ name: 'professional_id', type: 'bigint' })
   @HideField()
   professionalId: number;
+
+  /** Oficio al que pertenece el servicio (define sus atributos). */
+  @Column({ name: 'work_id', type: 'bigint', nullable: true })
+  @HideField()
+  workId?: number;
 
   @Column({ type: 'varchar', length: 255 })
   @Field(() => String)
@@ -80,11 +87,21 @@ export class Service {
   @OneToMany(() => Booking, (booking) => booking.service)
   bookings?: Booking[];
 
+  @ManyToOne(() => Work, { nullable: true, onDelete: 'SET NULL' })
+  @JoinColumn({ name: 'work_id' })
+  @Field(() => Work, { nullable: true })
+  work?: Work;
+
   @OneToMany(() => ServiceSchedule, (schedule) => schedule.service, {
     cascade: true,
   })
   @Field(() => [ServiceSchedule], { nullable: 'items' })
   schedules?: ServiceSchedule[];
+
+  /** Valores de los atributos del oficio para este servicio. */
+  @OneToMany(() => ServiceAttributeValue, (v) => v.service, { cascade: true })
+  @Field(() => [ServiceAttributeValue], { nullable: 'items' })
+  attributeValues?: ServiceAttributeValue[];
 
   /**
    * Zonas (de la cobertura del profesional) donde aplica este servicio.

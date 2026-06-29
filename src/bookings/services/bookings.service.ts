@@ -87,7 +87,8 @@ export class BookingsService {
   }
 
   async create(args: CreateBookingInput): Promise<SuccessResponse> {
-    const { clientUuid, professionalUuid, serviceUuid, ...rest } = args;
+    const { clientUuid, professionalUuid, serviceUuid, scheduledDate, ...rest } =
+      args;
 
     const client = await this.userRepo.findOne({ where: { uuid: clientUuid } });
     if (!client) throw new NotFoundException(`Cliente ${clientUuid} no existe`);
@@ -109,6 +110,11 @@ export class BookingsService {
 
     const booking = this.bookingRepo.create({
       ...rest,
+      // title/description son obligatorios; se toman del servicio si existe.
+      title: service?.title ?? 'Solicitud de servicio',
+      description:
+        service?.description ?? 'Solicitud de contacto del cliente.',
+      scheduledAt: scheduledDate,
       uuid: uuidv4(),
       client,
       professional,
@@ -183,6 +189,20 @@ export class BookingsService {
   }
 
   // --- Reviews ---
+  /** Reseñas recibidas por un profesional (con cliente y servicio). */
+  async findReviews(professionalUuid: string, take = 20): Promise<Review[]> {
+    const pro = await this.userRepo.findOne({
+      where: { uuid: professionalUuid },
+    });
+    if (!pro) return [];
+    return this.reviewRepo.find({
+      where: { professionalId: pro.id },
+      relations: { client: true, booking: { service: true } },
+      order: { createdAt: 'DESC' },
+      take,
+    });
+  }
+
   async createReview(args: CreateReviewInput): Promise<SuccessResponse> {
     const { bookingUuid, clientUuid, professionalUuid, ...rest } = args;
 

@@ -28,7 +28,8 @@
     "db:seed:notifications": "ts-node src/database/seeds/notifications-test.seed.ts",
     "db:seed:analytics": "ts-node src/database/seeds/analytics-test.seed.ts",
     "db:seed:subscription": "ts-node src/database/seeds/subscription-test.seed.ts",
-    "db:seed:conversation": "ts-node src/database/seeds/conversation-test.seed.ts"
+    "db:seed:conversation": "ts-node src/database/seeds/conversation-test.seed.ts",
+    "db:seed:work-attributes": "ts-node src/database/seeds/work-attributes.seed.ts"
   },
   "dependencies": {
     "@apollo/server": "^5.5.1",
