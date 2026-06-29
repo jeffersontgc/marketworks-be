@@ -43,11 +43,6 @@ export class UpdateMyProfileInput {
   profilePhoto?: string;
 
   @IsOptional()
-  @IsString()
-  @Field(() => String, { nullable: true })
-  address?: string;
-
-  @IsOptional()
   @IsBoolean()
   @Field(() => Boolean, { nullable: true })
   handlesEmergencies?: boolean;

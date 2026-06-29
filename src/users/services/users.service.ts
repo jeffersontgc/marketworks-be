@@ -399,25 +399,13 @@ export class UsersService {
     });
   }
 
-  /** Registra un documento del profesional. Exclusivo del plan Pro. */
+  /** Registra un documento del profesional. Disponible para todos los planes. */
   async createUserDoc(
     userUuid: string,
     input: CreateUserDocInput,
   ): Promise<SuccessResponse> {
     const user = await this.userRepo.findOne({ where: { uuid: userUuid } });
     if (!user) throw new NotFoundException(`User ${userUuid} no encontrado`);
-
-    const subscription = await this.getSubscriptionForUser(user.id);
-    const isPro =
-      !!subscription &&
-      [SubscriptionStatus.ACTIVE, SubscriptionStatus.TRIALING].includes(
-        subscription.status,
-      );
-    if (!isPro) {
-      throw new ForbiddenException(
-        'La subida de documentos es una función exclusiva del plan Pro.',
-      );
-    }
 
     const doc = this.userDocRepo.create({
       uuid: uuidv4(),

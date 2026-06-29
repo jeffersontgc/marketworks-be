@@ -7,6 +7,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import config from '../config';
 import { UsersModule } from '../users/users.module';
 import { User } from '../users/entities/user.entity';
+import { UserAddress } from '../users/entities/user-address.entity';
 import { AuthService } from './auth.service';
 import { AuthResolver } from './auth.resolver';
 import { AuthController } from './auth.controller';
@@ -27,7 +28,7 @@ import { IsUserAllowed } from './interceptors/is-user-allowed.interceptor';
       }),
     }),
     UsersModule,
-    TypeOrmModule.forFeature([User, Role]),
+    TypeOrmModule.forFeature([User, Role, UserAddress]),
   ],
   controllers: [AuthController],
   providers: [AuthService, AuthResolver, JwtStrategy, GoogleStrategy, UpdateTokensInterceptor, IsUserAllowed],

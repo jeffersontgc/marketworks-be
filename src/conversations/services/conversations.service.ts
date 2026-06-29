@@ -13,7 +13,7 @@ import { CreateConversationInput } from '../dto/create-conversation.input';
 import { CreateMessageInput } from '../dto/create-message.input';
 import { FetchConversationsArgs } from '../dto/fetch-conversations.args';
 import { SuccessResponse } from '../../utils/models/success';
-import { MessageType, OfferStatus } from '../../utils/enums';
+import { MessageType, OfferStatus, BookingStatus } from '../../utils/enums';
 
 @Injectable()
 export class ConversationsService {
@@ -52,6 +52,45 @@ export class ConversationsService {
 
     const [data, total] = await query.getManyAndCount();
     const lastPage = Math.ceil(total / take);
+
+    // Usuario consultante (para contar no-leídos que él no envió).
+    const viewer = userUuid
+      ? await this.userRepo.findOne({ where: { uuid: userUuid } })
+      : null;
+
+    // Adjunta último mensaje (preview + fecha) y no-leídos por conversación.
+    await Promise.all(
+      data.map(async (conv) => {
+        const last = await this.messageRepo.findOne({
+          where: { conversationId: conv.id },
+          order: { createdAt: 'DESC' },
+        });
+        if (last) {
+          conv.lastMessageAt = last.createdAt;
+          conv.lastMessagePreview =
+            last.type === MessageType.OFFER
+              ? '[Oferta]'
+              : (last.messageText ?? '[Archivo]');
+          conv.lastMessageMine = viewer ? last.senderId === viewer.id : false;
+          conv.lastMessageRead = last.isRead;
+        }
+        conv.unreadCount = viewer
+          ? await this.messageRepo
+              .createQueryBuilder('m')
+              .where('m.conversation_id = :cid', { cid: conv.id })
+              .andWhere('m.sender_id != :uid', { uid: viewer.id })
+              .andWhere('m.is_read = false')
+              .getCount()
+          : 0;
+      }),
+    );
+
+    // Ordena por actividad reciente (último mensaje, o creación si no hay).
+    data.sort(
+      (a, b) =>
+        (b.lastMessageAt ?? b.createdAt).getTime() -
+        (a.lastMessageAt ?? a.createdAt).getTime(),
+    );
 
     return {
       data,
@@ -230,10 +269,23 @@ export class ConversationsService {
     message.offerStatus = accept ? OfferStatus.ACCEPTED : OfferStatus.REJECTED;
     await this.messageRepo.save(message);
 
-    if (accept && message.offerAmount != null && message.conversation.booking) {
+    if (accept && message.conversation.booking) {
       const booking = message.conversation.booking;
-      booking.totalPrice = message.offerAmount;
+      if (message.offerAmount != null) {
+        booking.totalPrice = message.offerAmount;
+      }
+      // Al aceptar el acuerdo, la reserva pasa a ACEPTADA y se genera el PIN de
+      // inicio (4 dígitos) que el profesional ingresará al llegar.
+      booking.status = BookingStatus.ACCEPTED;
+      if (!booking.startPin) {
+        booking.startPin = String(Math.floor(1000 + Math.random() * 9000));
+      }
       await this.bookingRepo.save(booking);
+      // Notifica al cliente (mismo canal que los demás cambios de estado).
+      this.eventEmitter.emit('booking.updated', {
+        uuid: booking.uuid,
+        status: BookingStatus.ACCEPTED,
+      });
     }
 
     return { status: 'ok', uuid: message.uuid };

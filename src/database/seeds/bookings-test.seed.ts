@@ -84,6 +84,8 @@ async function run() {
       when: number;
       price: number;
       address: string;
+      latitude: number;
+      longitude: number;
       review?: { rating: number; comment: string };
     }[] = [
       {
@@ -92,6 +94,8 @@ async function run() {
         when: now + 2 * DAY,
         price: 800,
         address: 'Granada, Barrio Xalteva',
+        latitude: 11.9344,
+        longitude: -85.956,
       },
       {
         title: 'Instalación eléctrica',
@@ -99,6 +103,8 @@ async function run() {
         when: now + 4 * DAY,
         price: 1500,
         address: 'Managua, Reparto San Juan',
+        latitude: 12.128,
+        longitude: -86.27,
       },
       {
         title: 'Pintura de sala',
@@ -106,6 +112,8 @@ async function run() {
         when: now + 1 * DAY,
         price: 2200,
         address: 'Masaya, Centro',
+        latitude: 11.9744,
+        longitude: -86.0941,
       },
       {
         title: 'Cambio de grifería',
@@ -113,6 +121,8 @@ async function run() {
         when: now - 3 * DAY,
         price: 600,
         address: 'Granada, Calle La Calzada',
+        latitude: 11.929,
+        longitude: -85.952,
         review: {
           rating: 5,
           comment: 'Excelente trabajo, muy puntual y profesional.',
@@ -124,6 +134,8 @@ async function run() {
         when: now - 1 * DAY,
         price: 500,
         address: 'Carazo, Jinotepe',
+        latitude: 11.85,
+        longitude: -86.199,
       },
     ];
 
@@ -139,7 +151,12 @@ async function run() {
           description: `Reserva de prueba: ${s.title.toLowerCase()}.`,
           scheduledAt: new Date(s.when),
           address: s.address,
+          latitude: s.latitude,
+          longitude: s.longitude,
           totalPrice: s.price,
+          // PIN de prueba para las reservas aceptadas (lo verá el cliente; el
+          // profesional lo ingresa para iniciar). Fijo en 1234 para QA.
+          startPin: s.status === BookingStatus.ACCEPTED ? '1234' : undefined,
         }),
       );
 

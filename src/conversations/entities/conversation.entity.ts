@@ -1,4 +1,4 @@
-import { ObjectType, Field, HideField } from '@nestjs/graphql';
+import { ObjectType, Field, HideField, Int } from '@nestjs/graphql';
 import {
   Entity,
   PrimaryGeneratedColumn,
@@ -72,4 +72,26 @@ export class Conversation {
   @OneToMany(() => Message, (message) => message.conversation)
   @Field(() => [Message], { nullable: 'items' })
   messages?: Message[];
+
+  // ─── Campos calculados para la lista de conversaciones ───────────────────────
+
+  /** Vista previa del último mensaje (texto, "[Oferta]" o "[Archivo]"). */
+  @Field(() => String, { nullable: true })
+  lastMessagePreview?: string;
+
+  /** Fecha del último mensaje. */
+  @Field(() => Date, { nullable: true })
+  lastMessageAt?: Date;
+
+  /** True si el último mensaje lo envió el usuario consultante. */
+  @Field(() => Boolean, { nullable: true })
+  lastMessageMine?: boolean;
+
+  /** True si el último mensaje fue leído (relevante cuando es mío). */
+  @Field(() => Boolean, { nullable: true })
+  lastMessageRead?: boolean;
+
+  /** Mensajes sin leer en esta conversación para el usuario consultante. */
+  @Field(() => Int)
+  unreadCount?: number;
 }

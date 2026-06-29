@@ -128,6 +128,22 @@ export class ConversationsGateway
     }
   }
 
+  // ─── Lectura: avisa al emisor que sus mensajes fueron leídos ────────────────
+  @SubscribeMessage('read_conversation')
+  async handleReadConversation(
+    @ConnectedSocket() socket: Socket,
+    @MessageBody() payload: JoinLeavePayload,
+  ) {
+    const userUuid = socket.data.user?.sub;
+    const { conversationUuid } = payload;
+    if (!conversationUuid) return;
+    // Notifica a la sala (el emisor actualiza sus ticks a "leído").
+    this.server.to(conversationUuid).emit('messages_read', {
+      conversationUuid,
+      readerUuid: userUuid,
+    });
+  }
+
   // ─── Envío de mensajes en tiempo real ──────────────────────────────────────
   @SubscribeMessage('send_message')
   async handleSendMessage(

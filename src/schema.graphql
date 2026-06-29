@@ -31,6 +31,17 @@ type ProfessionalCoverage {
   updatedAt: DateTime!
 }
 
+type UserAddress {
+  uuid: String!
+  label: String
+  reference: String
+  latitude: Float!
+  longitude: Float!
+  isDefault: Boolean!
+  createdAt: DateTime!
+  updatedAt: DateTime!
+}
+
 type UserNotificationSetting {
   uuid: String!
   allowMessages: Boolean!
@@ -132,6 +143,11 @@ type Conversation {
   professional: User!
   booking: Booking!
   messages: [Message]!
+  lastMessagePreview: String
+  lastMessageAt: DateTime
+  lastMessageMine: Boolean
+  lastMessageRead: Boolean
+  unreadCount: Int!
 }
 
 type Review {
@@ -157,6 +173,8 @@ type Booking {
   latitude: Float
   longitude: Float
   totalPrice: Float
+  startPin: String
+  startedAt: DateTime
   createdAt: DateTime!
   updatedAt: DateTime!
   client: User!
@@ -169,6 +187,7 @@ type Booking {
 enum BookingStatus {
   PENDING
   ACCEPTED
+  ON_THE_WAY
   IN_PROGRESS
   CANCELLED
   COMPLETED
@@ -190,6 +209,7 @@ enum NotificationType {
   MESSAGE
   REVIEW
   SERVICE_NEW
+  BOOKING
 }
 
 type SubscriptionInvoice {
@@ -250,7 +270,6 @@ type User {
   pictureProfile: String
   city: City
   municipality: Municipality
-  address: String
   latitude: Float
   longitude: Float
   isVerified: Boolean!
@@ -268,6 +287,7 @@ type User {
   workType: Work
   docs: [UserDoc]!
   coverages: [ProfessionalCoverage]!
+  addresses: [UserAddress]!
   notificationSettings: UserNotificationSetting
   subscription: Subscription
   unreadNotifications: Int!
@@ -532,6 +552,7 @@ type Mutation {
   createBooking(input: CreateBookingInput!): SuccessResponse!
   updateBooking(input: UpdateBookingInput!): SuccessResponse!
   removeBooking(uuid: String!): SuccessResponse!
+  startBookingWithPin(uuid: String!, pin: String!): SuccessResponse!
   createReview(input: CreateReviewInput!): SuccessResponse!
   createUserReport(input: CreateUserReportInput!): SuccessResponse!
   createConversation(input: CreateConversationInput!): SuccessResponse!
@@ -553,6 +574,16 @@ input RegisterInput {
   email: String!
   password: String!
   phone: String
+  location: LocationInput!
+  workTypeUuid: String
+  languages: [String!]
+  isBilingual: Boolean
+  handlesEmergencies: Boolean
+}
+
+input LocationInput {
+  latitude: Float!
+  longitude: Float!
 }
 
 input LoginInput {
@@ -566,7 +597,6 @@ input UpdateMyProfileInput {
   phone: String
   description: String
   profilePhoto: String
-  address: String
   handlesEmergencies: Boolean
   isBilingual: Boolean
   languages: [String!]
@@ -574,11 +604,6 @@ input UpdateMyProfileInput {
   cityUuid: String
   municipalityUuid: String
   location: LocationInput
-}
-
-input LocationInput {
-  latitude: Float!
-  longitude: Float!
 }
 
 input CreateUserDocInput {

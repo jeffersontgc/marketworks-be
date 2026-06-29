@@ -79,6 +79,18 @@ export class Booking {
   @Field(() => Float, { nullable: true })
   totalPrice?: number;
 
+  /**
+   * PIN de inicio (4 dígitos). Lo ve el cliente y lo ingresa el profesional al
+   * llegar para pasar la reserva a "en progreso". Se genera al aceptar la oferta.
+   */
+  @Column({ name: 'start_pin', type: 'varchar', length: 6, nullable: true })
+  @Field(() => String, { nullable: true })
+  startPin?: string;
+
+  @Column({ name: 'started_at', type: 'timestamp', nullable: true })
+  @Field(() => Date, { nullable: true })
+  startedAt?: Date;
+
   @CreateDateColumn({ name: 'createdAt', type: 'timestamp' })
   @Field(() => Date)
   createdAt: Date;

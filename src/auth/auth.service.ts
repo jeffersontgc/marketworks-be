@@ -15,6 +15,7 @@ import config from '../config';
 
 import { UsersService } from '../users/services/users.service';
 import { User } from '../users/entities/user.entity';
+import { UserAddress } from '../users/entities/user-address.entity';
 
 import { Role } from '../roles/entities/role.entity';
 
@@ -55,6 +56,9 @@ export class AuthService {
 
     @InjectRepository(Role)
     private readonly roleRepo: Repository<Role>,
+
+    @InjectRepository(UserAddress)
+    private readonly addressRepo: Repository<UserAddress>,
   ) {}
 
   // ────────────────────────────────────────────────────────────────────────────
@@ -235,6 +239,17 @@ export class AuthService {
     const saved = await this.userRepo.save(user);
     saved.role = role;
 
+    // El cliente arranca con 1 dirección (su ubicación precisa) marcada como default.
+    await this.addressRepo.save(
+      this.addressRepo.create({
+        userId: saved.id,
+        label: 'Mi ubicación',
+        latitude: input.location.latitude,
+        longitude: input.location.longitude,
+        isDefault: true,
+      }),
+    );
+
     return {
       accessToken: this.generateAccessToken(saved),
       user: saved,
@@ -258,11 +273,29 @@ export class AuthService {
       password: hashedPassword,
       phone: input.phone || null,
       authProvider: 'local',
+      // El profesional guarda su ubicación precisa directamente en su perfil.
+      latitude: input.location.latitude,
+      longitude: input.location.longitude,
       role,
     });
 
     const saved = await this.userRepo.save(user);
     saved.role = role;
+
+    // Perfil inicial opcional (oficio, idiomas, bilingüe, emergencias).
+    if (
+      input.workTypeUuid ||
+      input.languages ||
+      input.isBilingual !== undefined ||
+      input.handlesEmergencies !== undefined
+    ) {
+      await this.usersService.updateMyProfile(saved.uuid, {
+        workTypeUuid: input.workTypeUuid,
+        languages: input.languages,
+        isBilingual: input.isBilingual,
+        handlesEmergencies: input.handlesEmergencies,
+      });
+    }
 
     return {
       accessToken: this.generateAccessToken(saved),

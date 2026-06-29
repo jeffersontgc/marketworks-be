@@ -14,12 +14,14 @@ import { Role } from '../roles/entities/role.entity';
 import { Subscription } from '../subscriptions/entities/subscription.entity';
 import { Notification } from '../notifications/entities/notification.entity';
 import { Message } from '../conversations/entities/message.entity';
+import { UserAddress } from './entities/user-address.entity';
 
 @Module({
   imports: [
     TypeOrmModule.forFeature([
       User,
       UserDoc,
+      UserAddress,
       ProfessionalCoverage,
       UserNotificationSetting,
       UserBlock,

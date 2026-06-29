@@ -9,6 +9,7 @@ import { v4 as uuidv4 } from 'uuid';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 
 import { Booking } from '../entities/booking.entity';
+import { BookingStatus } from '../../utils/enums';
 import { Review } from '../entities/review.entity';
 import { UserReport } from '../entities/user-report.entity';
 import { User } from '../../users/entities/user.entity';
@@ -130,6 +131,36 @@ export class BookingsService {
   async remove(uuid: string): Promise<SuccessResponse> {
     const booking = await this.findOne(uuid);
     await this.bookingRepo.softDelete({ id: booking.id });
+    return { status: 'ok', uuid };
+  }
+
+  /**
+   * El profesional inicia el trabajo ingresando el PIN que le da el cliente.
+   * Valida el PIN y que la reserva esté ACEPTADA; pasa a EN PROGRESO.
+   */
+  async startWithPin(uuid: string, pin: string): Promise<SuccessResponse> {
+    const booking = await this.findOne(uuid);
+
+    if (
+      booking.status !== BookingStatus.ACCEPTED &&
+      booking.status !== BookingStatus.ON_THE_WAY
+    ) {
+      throw new BadRequestException(
+        'Solo puedes iniciar una reserva aceptada o en camino.',
+      );
+    }
+    if (!booking.startPin || booking.startPin !== pin.trim()) {
+      throw new BadRequestException('El PIN no es correcto.');
+    }
+
+    await this.bookingRepo.update(
+      { id: booking.id },
+      { status: BookingStatus.IN_PROGRESS, startedAt: new Date() },
+    );
+    this.eventEmitter.emit('booking.updated', {
+      uuid,
+      status: BookingStatus.IN_PROGRESS,
+    });
     return { status: 'ok', uuid };
   }
 

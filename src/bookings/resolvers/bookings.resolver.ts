@@ -39,6 +39,14 @@ export class BookingsResolver {
   }
 
   @Mutation(() => SuccessResponse)
+  startBookingWithPin(
+    @Args('uuid', { type: () => String }) uuid: string,
+    @Args('pin', { type: () => String }) pin: string,
+  ) {
+    return this.bookingsService.startWithPin(uuid, pin);
+  }
+
+  @Mutation(() => SuccessResponse)
   createReview(@Args('input') input: CreateReviewInput) {
     return this.bookingsService.createReview(input);
   }

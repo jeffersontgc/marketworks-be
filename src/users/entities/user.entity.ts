@@ -18,6 +18,7 @@ import { Work } from '../../works/entities/work.entity';
 import { BanStatus, VerificationStatus } from '../../utils/enums';
 import { UserDoc } from './user-doc.entity';
 import { ProfessionalCoverage } from './professional-coverage.entity';
+import { UserAddress } from './user-address.entity';
 import { UserNotificationSetting } from './user-notification-setting.entity';
 import { UserBlock } from './user-block.entity';
 import { City } from '../../cities/entities/city.entity';
@@ -117,10 +118,6 @@ export class User {
   @JoinColumn({ name: 'municipality_id' })
   @Field(() => Municipality, { nullable: true })
   municipality?: Relation<Municipality>;
-
-  @Column({ type: 'varchar', length: 255, nullable: true })
-  @Field(() => String, { nullable: true })
-  address?: string;
 
   @Column({ type: 'decimal', precision: 10, scale: 7, nullable: true })
   @Field(() => Float, { nullable: true })
@@ -226,6 +223,10 @@ export class User {
   @OneToMany(() => ProfessionalCoverage, (coverage) => coverage.user)
   @Field(() => [ProfessionalCoverage], { nullable: 'items' })
   coverages?: ProfessionalCoverage[];
+
+  @OneToMany(() => UserAddress, (address) => address.user)
+  @Field(() => [UserAddress], { nullable: 'items' })
+  addresses?: UserAddress[];
 
   @OneToOne(() => UserNotificationSetting, (settings) => settings.user)
   @Field(() => UserNotificationSetting, { nullable: true })

@@ -1,12 +1,19 @@
 import { InputType, Field } from '@nestjs/graphql';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
+  IsArray,
+  IsBoolean,
   IsEmail,
   IsNotEmpty,
+  IsObject,
   IsOptional,
   IsString,
+  IsUUID,
   MinLength,
+  ValidateNested,
 } from 'class-validator';
+import { Type } from 'class-transformer';
+import { LocationInput } from '../../users/dto/location.input';
 
 @InputType()
 export class RegisterInput {
@@ -56,4 +63,41 @@ export class RegisterInput {
   @IsString()
   @Field(() => String, { nullable: true })
   phone?: string;
+
+  @ApiProperty({
+    description: 'Ubicación precisa del usuario (obligatoria al registrarse)',
+  })
+  @IsNotEmpty()
+  @IsObject()
+  @ValidateNested()
+  @Type(() => LocationInput)
+  @Field(() => LocationInput)
+  location: LocationInput;
+
+  // ─── Campos opcionales del profesional (perfil inicial) ───────────────────────
+
+  @ApiPropertyOptional({ description: 'UUID del oficio principal' })
+  @IsOptional()
+  @IsUUID()
+  @Field(() => String, { nullable: true })
+  workTypeUuid?: string;
+
+  @ApiPropertyOptional({ description: 'Idiomas que habla' })
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  @Field(() => [String], { nullable: true })
+  languages?: string[];
+
+  @ApiPropertyOptional({ description: 'Indica si es bilingüe' })
+  @IsOptional()
+  @IsBoolean()
+  @Field(() => Boolean, { nullable: true })
+  isBilingual?: boolean;
+
+  @ApiPropertyOptional({ description: 'Indica si atiende emergencias' })
+  @IsOptional()
+  @IsBoolean()
+  @Field(() => Boolean, { nullable: true })
+  handlesEmergencies?: boolean;
 }
