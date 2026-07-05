@@ -14,7 +14,7 @@ Descripción detallada de cada módulo NestJS, su responsabilidad y sus dependen
 |---|---|---|
 | `auth.service.ts` | Service | Lógica de registro, login, refresh y OAuth |
 | `auth.controller.ts` | Controller (REST) | Endpoints REST documentados en Swagger |
-| `auth.resolver.ts` | Resolver (GraphQL) | Mutations: `register`, `login`, `logout`, `refreshToken`. Query: `me` |
+| `auth.resolver.ts` | Resolver (GraphQL) | Mutations: `registerClient`, `registerProfessional`, `login`, `logout`, `refreshToken`. Query: `me` |
 | `strategies/jwt.strategy.ts` | Strategy | Valida el Bearer Token en requests |
 | `strategies/google.strategy.ts` | Strategy | Maneja el flujo OAuth 2.0 con Google |
 | `guards/jwt-auth.guard.ts` | Guard | Protege endpoints REST con JWT |
@@ -26,7 +26,7 @@ Descripción detallada de cada módulo NestJS, su responsabilidad y sus dependen
 | `interceptors/update-tokens.interceptor.ts` | Interceptor | Renueva tokens automáticamente |
 | `interceptors/is-user-allowed.interceptor.ts` | Interceptor | Verifica permisos antes de continuar |
 | `dto/login.input.ts` | DTO | Input de login: `email`, `password` |
-| `dto/register.input.ts` | DTO | Input de registro: `firstname`, `lastname`, `email`, `password`, `phone?` |
+| `dto/register.input.ts` | DTO | Input de registro (`RegisterInput`): `firstname`, `lastname`, `email`, `password`, `location` (obligatorios); `phone?`, `workTypeUuid?`, `languages?`, `isBilingual?`, `handlesEmergencies?` |
 | `models/auth-response.model.ts` | Model | Respuesta: `accessToken`, `user` |
 
 ### Dependencias externas
@@ -50,6 +50,7 @@ Descripción detallada de cada módulo NestJS, su responsabilidad y sus dependen
 | `ProfessionalCoverage` | `professional_coverages` | Zonas geográficas que cubre un profesional |
 | `UserNotificationSetting` | `user_notification_settings` | Preferencias de notificación |
 | `UserBlock` | `user_blocks` | Bloqueos entre usuarios |
+| `UserAddress` | `user_addresses` | Direcciones guardadas del cliente (coordenadas + predeterminada) |
 
 ### Campos clave de `User`
 
@@ -64,19 +65,48 @@ Descripción detallada de cada módulo NestJS, su responsabilidad y sus dependen
 | `role` | → Role | Rol asignado al usuario |
 | `banType` | enum | `ACTIVE` \| `TEMPORARY` \| `PERMANENT` |
 | `isVerified` | boolean | Cuenta verificada |
+| `verificationStatus` | enum | `UNVERIFIED` \| `PENDING` \| `VERIFIED` \| `REJECTED` |
 | `pictureProfile` | varchar | URL de foto de perfil |
+
+### Campos calculados de `User` (field resolvers)
+
+Resueltos en tiempo de consulta, no son columnas de la tabla:
+
+| Campo | Tipo | Descripción |
+|---|---|---|
+| `rating` | Float | Promedio de calificaciones recibidas |
+| `reviewsCount` | Int | Cantidad de reseñas recibidas |
+| `unreadNotifications` | Int | Notificaciones sin leer |
+| `unreadMessages` | Int | Mensajes sin leer |
 
 ---
 
 ## WorksModule `src/works/`
 
-**Responsabilidad**: Tipos de trabajo que los profesionales pueden ofrecer (plomería, electricidad, etc.).
+**Responsabilidad**: Tipos de trabajo que los profesionales pueden ofrecer (plomería, electricidad, etc.), incluyendo el registro de atributos especializados por oficio.
+
+### Entidades
+
+| Entidad | Tabla | Descripción |
+|---|---|---|
+| `Work` | `works` | Oficio/categoría de trabajo |
+| `WorkAttribute` | `work_attributes` | Definición de un atributo configurable por oficio |
+| `WorkAttributeOption` | `work_attribute_options` | Opciones de atributos de tipo select |
 
 ---
 
 ## ServicesModule `src/services/`
 
-**Responsabilidad**: Servicios publicados por profesionales. Un servicio es una oferta concreta de trabajo con precio, descripción y disponibilidad.
+**Responsabilidad**: Servicios publicados por profesionales. Un servicio es una oferta concreta de trabajo con tipo de precio (`priceType`), precio base (`basePrice`), moneda (`currency`), horario, coberturas y valores de atributos especializados.
+
+### Entidades
+
+| Entidad | Tabla | Descripción |
+|---|---|---|
+| `Service` | `services` | Oferta de servicio del profesional |
+| `ServiceSchedule` | `service_schedules` | Horario semanal de disponibilidad |
+| `ServiceCoverage` | `service_coverages` | Puente N:M servicio ↔ cobertura |
+| `ServiceAttributeValue` | `service_attribute_values` | Valores de atributos especializados asignados al servicio |
 
 ---
 
@@ -95,10 +125,12 @@ Descripción detallada de cada módulo NestJS, su responsabilidad y sus dependen
 ### Estados de una reserva (`BookingStatus`)
 
 ```
-PENDING → ACCEPTED → IN_PROGRESS → COMPLETED
+PENDING → ACCEPTED → ON_THE_WAY → IN_PROGRESS → COMPLETED
                 ↓
            CANCELLED
 ```
+
+> `ON_THE_WAY` indica que el profesional va en camino; el paso a `IN_PROGRESS` se dispara al validar el PIN de inicio (`startBookingWithPin`).
 
 ---
 
@@ -123,6 +155,7 @@ PENDING → ACCEPTED → IN_PROGRESS → COMPLETED
 - `MESSAGE` — Nueva conversación o mensaje
 - `REVIEW` — Nueva reseña recibida
 - `SERVICE_NEW` — Nuevo servicio disponible en la zona
+- `BOOKING` — Evento de reserva (creación / cambio de estado)
 
 ---
 

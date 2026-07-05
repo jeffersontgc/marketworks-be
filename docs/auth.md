@@ -111,18 +111,39 @@ La estrategia JWT rechaza la petición si:
 
 ## Operaciones GraphQL de Auth
 
+Existen **dos mutaciones de registro** en GraphQL, según el rol a asignar. Ambas reciben el mismo `RegisterInput`, cuyo campo `location: LocationInput!` (`{ latitude, longitude }`) es **obligatorio**.
+
 ```graphql
-# Registro
+# Registro de cliente (asigna rol CLIENT)
 mutation {
-  register(input: {
+  registerClient(input: {
     firstname: "Juan"
     lastname: "Pérez"
     email: "juan@example.com"
     password: "miPassword123"
-    phone: "+56912345678"   # opcional
+    location: { latitude: 12.135, longitude: -86.251 }   # obligatorio
+    phone: "+50588888888"   # opcional
   }) {
     accessToken
     user { uuid email firstname lastname role { value } }
+  }
+}
+
+# Registro de profesional (asigna rol PROFESSIONAL)
+mutation {
+  registerProfessional(input: {
+    firstname: "Ana"
+    lastname: "López"
+    email: "ana@example.com"
+    password: "miPassword123"
+    location: { latitude: 12.135, longitude: -86.251 }
+    workTypeUuid: "..."          # opcional (oficio)
+    languages: ["es", "en"]       # opcional
+    isBilingual: true              # opcional
+    handlesEmergencies: false      # opcional
+  }) {
+    accessToken
+    user { uuid email role { value } }
   }
 }
 
@@ -163,4 +184,4 @@ query {
 | `PROFESSIONAL` | Puede publicar servicios y gestionar reservas como proveedor |
 | `CLIENT` | Puede buscar servicios y realizar reservas |
 
-> El rol se asigna al momento del registro. El registro vía Auth (`/auth/register` o mutation `register`) asigna automáticamente el rol `CLIENT`. El endpoint REST `POST /users` permite especificar el rol con el campo `roleValue`.
+> El rol se asigna al momento del registro. La mutation `registerClient` asigna el rol `CLIENT` y `registerProfessional` el rol `PROFESSIONAL` (el endpoint REST `POST /auth/register` asigna `CLIENT`). La mutation admin `createUser` permite especificar el rol con el campo `roleValue`.

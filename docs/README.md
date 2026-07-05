@@ -6,6 +6,7 @@ Documentación técnica completa del backend de MarketWorks.
 
 | Documento | Descripción |
 |---|---|
+| [PROJECT_STRUCTURE_CONTEXT.md](./PROJECT_STRUCTURE_CONTEXT.md) | Guía de onboarding más detallada: estructura de directorios, modelo de datos completo, migraciones y ciclo de vida |
 | [architecture.md](./architecture.md) | Arquitectura general, stack tecnológico y diagrama de módulos |
 | [modules.md](./modules.md) | Descripción detallada de cada módulo NestJS |
 | [auth.md](./auth.md) | Flujo de autenticación, guards, estrategias y endpoints |

@@ -44,12 +44,24 @@ Content-Type: application/json
 Authorization: Bearer <access_token>   (solo en operaciones protegidas)
 ```
 
+> El esquema completo es autogenerado (code-first) en `src/schema.graphql`. Las operaciones y campos listados abajo reflejan ese SDL.
+
 ### Autenticación
 
+Existen **dos mutaciones de registro** (no una `register` genérica): una asigna el rol `CLIENT` y otra el rol `PROFESSIONAL`. Ambas reciben el mismo `RegisterInput`.
+
 ```graphql
-# Registro
-mutation Register($input: RegisterInput!) {
-  register(input: $input) {
+# Registro de cliente (rol CLIENT)
+mutation RegisterClient($input: RegisterInput!) {
+  registerClient(input: $input) {
+    accessToken
+    user { uuid firstname lastname email role { value } }
+  }
+}
+
+# Registro de profesional (rol PROFESSIONAL)
+mutation RegisterProfessional($input: RegisterInput!) {
+  registerProfessional(input: $input) {
     accessToken
     user { uuid firstname lastname email role { value } }
   }
@@ -63,100 +75,279 @@ mutation Login($input: LoginInput!) {
   }
 }
 
-# Renovar token
+# Renovar token (lee la cookie mw_refresh_token)
 mutation { refreshToken { accessToken user { uuid } } }
 
 # Cerrar sesión
 mutation { logout { status message } }
 
 # Perfil propio (protegido)
-query { me { uuid firstname lastname email role { value } banType } }
+query { me { uuid firstname lastname email role { value } banType verificationStatus } }
 ```
+
+**`RegisterInput`** (los campos obligatorios llevan `!`):
+
+| Campo | Tipo | Obligatorio | Descripción |
+|---|---|---|---|
+| `firstname` | `String!` | Sí | Nombre |
+| `lastname` | `String!` | Sí | Apellido |
+| `email` | `String!` | Sí | Correo electrónico |
+| `password` | `String!` | Sí | Contraseña |
+| `location` | `LocationInput!` | Sí | `{ latitude, longitude }` (ambos `Float!`) |
+| `phone` | `String` | No | Teléfono |
+| `workTypeUuid` | `String` | No | Oficio del profesional |
+| `languages` | `[String!]` | No | Idiomas |
+| `isBilingual` | `Boolean` | No | Profesional bilingüe |
+| `handlesEmergencies` | `Boolean` | No | Atiende emergencias |
 
 ### Usuarios
 
 ```graphql
-# Listar usuarios (paginado)
-query FetchUsers($args: FetchUsersArgs!) {
-  users(args: $args) {
-    data { uuid firstname lastname email role { value } }
+# Listar usuarios (paginado + filtros)
+query Users($page: Int!, $take: Int!, $search: String, $workTypeUuid: String) {
+  users(page: $page, take: $take, search: $search, workTypeUuid: $workTypeUuid) {
+    data { uuid firstname lastname email role { value } rating reviewsCount }
     total currentPage lastPage
   }
 }
 
 # Obtener un usuario por UUID
-query { user(uuid: "...") { uuid firstname lastname email } }
+query { user(uuid: "...") { uuid firstname lastname email rating reviewsCount } }
 
-# Crear usuario (con rol)
-mutation CreateUser($input: CreateUserInput!) {
-  createUser(input: $input) { status uuid }
+# Datos propios (auto-servicio, protegidos)
+query { myAddresses { uuid label latitude longitude isDefault } }
+query { myDocuments { uuid documentType fileUrl } }
+query { myCoverages { uuid allCoverage label latitude longitude radiusKm } }
+
+# Actualizar el propio perfil
+mutation UpdateMyProfile($input: UpdateMyProfileInput!) {
+  updateMyProfile(input: $input) { status }
 }
 
-# Actualizar usuario
-mutation UpdateUser($input: UpdateUserInput!) {
-  updateUser(input: $input) { status uuid }
-}
+# Direcciones propias
+mutation CreateAddress($input: CreateUserAddressInput!) { createAddress(input: $input) { status uuid } }
+mutation UpdateAddress($input: UpdateUserAddressInput!) { updateAddress(input: $input) { status } }
+mutation { removeAddress(uuid: "...") { status } }
 
-# Eliminar usuario (soft delete)
-mutation { removeUser(uuid: "...") { status } }
+# Coberturas propias (profesional)
+mutation CreateCoverage($input: CreateCoverageInput!) { createCoverage(input: $input) { status uuid } }
+mutation UpdateCoverage($input: UpdateCoverageInput!) { updateCoverage(input: $input) { status } }
+mutation { removeCoverage(uuid: "...") { status } }
+
+# Documentos propios y verificación
+mutation CreateUserDoc($input: CreateUserDocInput!) { createUserDoc(input: $input) { status uuid } }
+mutation { removeUserDoc(uuid: "...") { status } }
+mutation { requestVerification { status } }   # pasa verificationStatus a PENDING
+
+# Administración (rol ADMIN): crear/actualizar/eliminar cualquier usuario
+mutation CreateUser($input: CreateUserInput!) { createUser(input: $input) { status uuid } }
+mutation UpdateUser($input: UpdateUserInput!) { updateUser(input: $input) { status uuid } }
+mutation { removeUser(uuid: "...") { status } }   # soft delete
 ```
+
+**Campos calculados del tipo `User`** (resueltos por field resolvers, no son columnas directas):
+
+| Campo | Tipo | Descripción |
+|---|---|---|
+| `rating` | `Float!` | Promedio de calificaciones recibidas |
+| `reviewsCount` | `Int!` | Cantidad de reseñas recibidas |
+| `unreadNotifications` | `Int!` | Notificaciones sin leer |
+| `unreadMessages` | `Int!` | Mensajes sin leer |
+| `verificationStatus` | `VerificationStatus!` | `UNVERIFIED` \| `PENDING` \| `VERIFIED` \| `REJECTED` |
 
 ### Servicios
 
-```graphql
-# Listar servicios
-query { services { uuid title description price professional { uuid firstname } } }
-
-# Crear servicio (profesional)
-mutation CreateService($input: CreateServiceInput!) {
-  createService(input: $input) { status uuid }
-}
-```
-
-### Reservas
+El tipo `Service` no tiene un campo `price`: expone `priceType` (`String!`), `basePrice` (`Float`) y `currency` (`String!`, `NIO` por defecto). Además incluye `schedules`, `attributeValues` y `coverages`.
 
 ```graphql
-# Mis reservas
-query { myBookings { uuid status scheduledAt service { title } professional { firstname } } }
-
-# Crear reserva
-mutation CreateBooking($input: CreateBookingInput!) {
-  createBooking(input: $input) { status uuid }
-}
-
-# Actualizar estado
-mutation UpdateBookingStatus($uuid: String!, $status: BookingStatus!) {
-  updateBookingStatus(uuid: $uuid, status: $status) { status }
-}
-```
-
-### Conversaciones
-
-```graphql
-# Mis conversaciones
-query {
-  myConversations {
-    uuid
-    client { uuid firstname }
-    professional { uuid firstname }
-    messages { content type createdAt }
+# Listar servicios (búsqueda + filtros facetados)
+query Services(
+  $page: Int!, $take: Int!, $search: String
+  $workUuid: String, $professionalUuid: String, $onlyActive: Boolean
+  $attributeFilters: [ServiceAttributeFilterInput!]
+  $numericFilters: [ServiceAttributeNumericFilterInput!]
+  $booleanFilters: [ServiceAttributeBooleanFilterInput!]
+  $verifiedOnly: Boolean, $bilingual: Boolean, $handlesEmergencies: Boolean
+  $languages: [String!], $cityUuid: String, $municipalityUuid: String
+  $minRating: Float, $priceTypes: [String!], $minPrice: Float, $maxPrice: Float
+) {
+  services(
+    page: $page, take: $take, search: $search
+    workUuid: $workUuid, professionalUuid: $professionalUuid, onlyActive: $onlyActive
+    attributeFilters: $attributeFilters, numericFilters: $numericFilters, booleanFilters: $booleanFilters
+    verifiedOnly: $verifiedOnly, bilingual: $bilingual, handlesEmergencies: $handlesEmergencies
+    languages: $languages, cityUuid: $cityUuid, municipalityUuid: $municipalityUuid
+    minRating: $minRating, priceTypes: $priceTypes, minPrice: $minPrice, maxPrice: $maxPrice
+  ) {
+    data {
+      uuid title description priceType basePrice currency isActive
+      professional { uuid firstname rating }
+      work { uuid name }
+      attributeValues { attributeKey optionValues valueText valueNumber valueBool }
+      schedules { dayOfWeek enabled startTime endTime }
+      coverages { uuid label }
+    }
+    total currentPage lastPage
   }
 }
 
-# Enviar mensaje
-mutation SendMessage($input: SendMessageInput!) {
-  sendMessage(input: $input) { status }
+# Detalle de un servicio
+query { service(uuid: "...") { uuid title priceType basePrice currency } }
+
+# Crear servicio (profesional) — con atributos, horarios y coberturas en el input
+mutation CreateService($input: CreateServiceInput!) {
+  createService(input: $input) { status uuid }
 }
+# CreateServiceInput: title, description, priceType, professionalUuid (obligatorios),
+#   iconUrl?, basePrice?, currency?, workUuid?, attributes?, schedules?, coverageUuids?
+
+# Actualizar / eliminar servicio
+mutation UpdateService($input: UpdateServiceInput!) { updateService(input: $input) { status } }
+mutation { removeService(uuid: "...") { status } }
+```
+
+**Inputs de filtro facetado**:
+- `ServiceAttributeFilterInput`: `{ key: String!, values: [String!]! }`
+- `ServiceAttributeNumericFilterInput`: `{ key: String!, min: Float, max: Float }`
+- `ServiceAttributeBooleanFilterInput`: `{ key: String!, value: Boolean! }`
+
+### Reservas y reseñas
+
+```graphql
+# Listar reservas (paginado + filtros)
+query Bookings($page: Int!, $take: Int!, $status: BookingStatus, $clientUuid: String, $professionalUuid: String) {
+  bookings(page: $page, take: $take, status: $status, clientUuid: $clientUuid, professionalUuid: $professionalUuid) {
+    data { uuid title status scheduledAt service { title } professional { firstname } }
+    total currentPage lastPage
+  }
+}
+
+# Detalle de una reserva
+query { booking(uuid: "...") { uuid status startPin startedAt totalPrice } }
+
+# Reseñas de un profesional
+query { reviews(professionalUuid: "...", take: 20) { uuid rating comment replyText } }
+
+# Crear / actualizar / eliminar reserva
+mutation CreateBooking($input: CreateBookingInput!) { createBooking(input: $input) { status uuid } }
+mutation UpdateBooking($input: UpdateBookingInput!) { updateBooking(input: $input) { status } }
+mutation { removeBooking(uuid: "...") { status } }
+
+# Iniciar la reserva validando el PIN de 6 dígitos (pasa a IN_PROGRESS)
+mutation { startBookingWithPin(uuid: "...", pin: "123456") { status } }
+
+# Crear reseña y reportar a un usuario
+mutation CreateReview($input: CreateReviewInput!) { createReview(input: $input) { status uuid } }
+mutation CreateUserReport($input: CreateUserReportInput!) { createUserReport(input: $input) { status } }
+```
+
+### Conversaciones y mensajería
+
+La mensajería en tiempo real también viaja por **socket.io** en el namespace `/conversations`; las mutaciones GraphQL persisten los mensajes. El campo de texto del mensaje es `messageText` (no `content`).
+
+```graphql
+# Listar conversaciones (paginado)
+query Conversations($page: Int!, $take: Int!, $userUuid: String) {
+  conversations(page: $page, take: $take, userUuid: $userUuid) {
+    data {
+      uuid isClosed unreadCount lastMessagePreview lastMessageAt
+      client { uuid firstname }
+      professional { uuid firstname }
+    }
+    total currentPage lastPage
+  }
+}
+
+# Detalle de conversación
+query {
+  conversation(uuid: "...") {
+    uuid
+    messages { uuid type messageText offerAmount offerStatus isRead createdAt }
+  }
+}
+
+# Contactar a un profesional (crea la reserva + conversación iniciales)
+mutation {
+  contactProfessional(
+    clientUuid: "...", serviceUuid: "...",
+    scheduledDate: "2026-07-10T15:00:00Z", addressUuid: "..."
+  ) { status uuid }
+}
+
+# Enviar mensaje (texto u oferta)
+mutation CreateMessage($input: CreateMessageInput!) {
+  createMessage(input: $input) { status uuid }
+}
+# CreateMessageInput: conversationUuid, senderUuid, messageType (obligatorios),
+#   content?, offerAmount?, files?
+
+# Marcar conversación como leída
+mutation { markConversationAsRead(conversationUuid: "...", userUuid: "...") { status } }
+
+# Responder a una oferta (aceptar / rechazar)
+mutation { respondToOffer(messageUuid: "...", userUuid: "...", accept: true) { status } }
+```
+
+### Notificaciones
+
+```graphql
+# Listar notificaciones de un usuario (paginado)
+query Notifications($page: Int!, $take: Int!, $userUuid: String!, $isRead: Boolean) {
+  notifications(page: $page, take: $take, userUuid: $userUuid, isRead: $isRead) {
+    data { uuid type title description redirectUuid isRead createdAt }
+    total currentPage lastPage
+  }
+}
+
+# Marcar una / todas como leídas
+mutation { markNotificationAsRead(uuid: "...") { status } }
+mutation { markAllNotificationsAsRead(userUuid: "...") { status } }
 ```
 
 ### Suscripciones
 
 ```graphql
-# Mi suscripción activa
-query { mySubscription { status currentPeriodEnd plan } }
+# Mi suscripción activa (el tipo Subscription NO tiene campo `plan`)
+query {
+  mySubscription {
+    uuid status stripePriceId
+    currentPeriodStart currentPeriodEnd cancelAtPeriodEnd
+    invoices { uuid amount currency invoicePdf paidAt }
+  }
+}
 
 # Crear sesión de pago (Stripe Checkout)
-mutation { createCheckoutSession(priceId: "price_xxx") { url } }
+mutation CreateCheckoutSession($input: CheckoutSessionInput!) {
+  createCheckoutSession(input: $input) { url }   # CheckoutSessionInput: { priceId }
+}
+
+# Portal de cliente de Stripe (gestionar/cancelar suscripción)
+mutation { createCustomerPortal { url } }
+```
+
+### Analíticas
+
+Queries de solo lectura sobre tablas de KPI desnormalizadas. Las de administrador aceptan rango opcional `startDate` / `endDate` (String); las del profesional reciben `professionalUuid`.
+
+```graphql
+# KPIs de administrador
+query { adminFinancialsKpis(startDate: "2026-01-01", endDate: "2026-07-01") {
+  workName totalRevenueNio totalRevenueUsd averageBookingPrice totalCompletedJobs } }
+query { adminSecurityAudits { userFullName accumulatedReports currentBanStatus } }
+query { adminMarketplaceHealth {
+  totalRegisteredUsers totalActiveServices totalBookingsCompleted conversionRate } }
+query { adminSubscriptionsKpis {
+  totalActiveSubscribers monthlyRecurringRevenue totalCollectedUsd } }
+
+# KPIs del profesional
+query { professionalFinancials(professionalUuid: "...") {
+  totalEarnedNio jobsCompletedCount jobsCancelledCount } }
+query { professionalConversions(professionalUuid: "...") {
+  chatsOpenedCount offersSentCount offersAcceptedCount chatToBookingRate } }
+query { professionalReputation(professionalUuid: "...") {
+  avgRating totalReviewsCount fiveStarCount mostProfitableServiceName } }
+query { professionalMonthlyTrend(professionalUuid: "...") {
+  year month earnedNio jobsCompletedCount } }
 ```
 
 ---

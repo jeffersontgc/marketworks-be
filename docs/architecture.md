@@ -7,7 +7,8 @@
 | **Framework** | NestJS | 11.x | Framework principal del backend |
 | **Runtime** | Node.js + TypeScript | 5.7.x | Lenguaje y tipado estático |
 | **API REST** | NestJS Controllers | — | Endpoints HTTP documentados con Swagger |
-| **API GraphQL** | Apollo Server v4 + NestJS | 13.x | API principal para el frontend |
+| **API GraphQL** | Apollo Server v5 + NestJS | `@apollo/server ^5.5.1` + `@as-integrations/express5`; `@nestjs/apollo 13.x` | API principal para el frontend |
+| **Tiempo real** | socket.io | `@nestjs/websockets` + `@nestjs/platform-socket.io` | Mensajería en vivo (namespace `/conversations`) |
 | **ORM** | TypeORM | 1.x | Mapeo objeto-relacional |
 | **Base de datos** | PostgreSQL | — | Base de datos principal |
 | **Cache / Queue** | Redis + BullMQ | — | Cache de sesiones y colas de tareas |
@@ -30,7 +31,7 @@
 │                                                                 │
 │  ┌─────────────┐  ┌──────────────┐  ┌──────────────────────┐  │
 │  │ ConfigModule│  │GraphQLModule │  │  ThrottlerModule     │  │
-│  │  (global)   │  │(Apollo v4)   │  │  (3 perfiles)        │  │
+│  │  (global)   │  │(Apollo v5)   │  │(3 perfiles, no global)│  │
 │  └─────────────┘  └──────────────┘  └──────────────────────┘  │
 │                                                                 │
 │  ┌─────────────┐  ┌──────────────┐  ┌──────────────────────┐  │
@@ -67,11 +68,9 @@ main.ts
   └── ValidationPipe (DTO whitelist)
     │
     ▼
-ThrottlerGuard (rate limiting global)
-    │
-    ▼
 Controller (@Get / @Post / ...)
     │
+    ├── @Throttle (solo en endpoints de auth: login/register/refresh — NO hay ThrottlerGuard global)
     ├── Guard (@UseGuards: JwtAuthGuard, GoogleAuthGuard)
     ├── Interceptor (HttpMetricsInterceptor → Prometheus)
     └── Service (lógica de negocio)

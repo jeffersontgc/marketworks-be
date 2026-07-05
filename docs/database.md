@@ -50,22 +50,25 @@ Diagrama de entidades y relaciones del sistema.
 | `uuid` | uuid unique | Identificador público |
 | `firstname` | varchar(100) | Nombre |
 | `lastname` | varchar(100) | Apellido |
+| `description` | text nullable | Biografía / descripción del perfil |
 | `email` | varchar(255) unique | Correo electrónico |
 | `password` | varchar(255) nullable | Hash bcrypt (nulo si OAuth) |
 | `auth_provider` | varchar(20) | `'local'` \| `'google'` |
 | `google_id` | varchar(255) nullable | ID de Google OAuth |
-| `picture_profile` | varchar(512) | URL de foto de perfil |
-| `role_id` | int FK → roles | Rol del usuario |
-| `ban_type` | enum | `ACTIVE` \| `TEMPORARY` \| `PERMANENT` |
+| `picture_profile` | varchar(512) nullable | URL de foto de perfil |
+| `role_id` | bigint FK → roles | Rol del usuario |
+| `ban_type` | enum `ban_status` | `ACTIVE` \| `TEMPORARY` \| `PERMANENT` |
 | `ban_until` | timestamp nullable | Fecha fin de ban temporal |
 | `ban_reason` | text nullable | Motivo del ban |
 | `is_verified` | boolean | Cuenta verificada |
+| `verification_status` | enum `verification_status` | `UNVERIFIED` \| `PENDING` \| `VERIFIED` \| `REJECTED` (default `UNVERIFIED`) |
 | `handles_emergencies` | boolean | Profesional que atiende emergencias |
 | `is_bilingual` | boolean | Profesional bilingüe |
 | `languages` | text[] | Idiomas que habla |
+| `latitude` | numeric(10,7) nullable | Latitud del usuario |
+| `longitude` | numeric(10,7) nullable | Longitud del usuario |
 | `city_id` | bigint FK nullable | Ciudad del usuario |
 | `municipality_id` | bigint FK nullable | Municipio del usuario |
-| `address` | varchar(255) nullable | Dirección |
 | `work_type_id` | bigint FK nullable | Tipo de trabajo (solo profesionales) |
 | `createdAt` | timestamp | Fecha de creación |
 | `updatedAt` | timestamp | Última actualización |
@@ -88,10 +91,16 @@ Diagrama de entidades y relaciones del sistema.
 | `uuid` | uuid PK | Identificador |
 | `client_id` | bigint FK → users | Cliente que reserva |
 | `professional_id` | bigint FK → users | Profesional contratado |
-| `service_id` | bigint FK → services | Servicio reservado |
-| `status` | enum | `PENDING` \| `ACCEPTED` \| `IN_PROGRESS` \| `COMPLETED` \| `CANCELLED` |
+| `service_id` | bigint FK → services nullable | Servicio reservado |
+| `title` | varchar(255) | Título de la reserva |
+| `status` | enum `booking_status` | `PENDING` \| `ACCEPTED` \| `ON_THE_WAY` \| `IN_PROGRESS` \| `COMPLETED` \| `CANCELLED` |
+| `description` | text | Descripción del trabajo |
 | `scheduled_at` | timestamp | Fecha y hora acordada |
-| `notes` | text nullable | Notas del cliente |
+| `address` | text nullable | Dirección del trabajo |
+| `latitude` / `longitude` | numeric(10,7) nullable | Coordenadas GPS |
+| `total_price` | numeric(10,2) nullable | Costo total |
+| `start_pin` | varchar(6) nullable | PIN de 6 dígitos para iniciar el trabajo (`startBookingWithPin`) |
+| `started_at` | timestamp nullable | Momento en que se inició el trabajo |
 
 ### `reviews`
 
@@ -103,6 +112,99 @@ Diagrama de entidades y relaciones del sistema.
 | `professional_id` | bigint FK → users | Quien recibe la reseña |
 | `rating` | int (1-5) | Puntuación |
 | `comment` | text nullable | Comentario |
+
+### `user_addresses`
+
+Direcciones guardadas del usuario (cliente) para asociarlas a una reserva.
+
+| Columna | Tipo | Descripción |
+|---|---|---|
+| `uuid` | uuid PK | Identificador |
+| `user_id` | bigint FK → users (ON DELETE CASCADE) | Dueño de la dirección |
+| `label` | varchar(100) nullable | Etiqueta (ej: "Casa", "Oficina") |
+| `reference` | text nullable | Referencia / indicaciones |
+| `latitude` / `longitude` | numeric(10,7) | Coordenadas GPS |
+| `is_default` | boolean | Dirección predeterminada |
+| `deletedAt` | timestamp nullable | Soft delete |
+
+### `service_schedules`
+
+Horario semanal de disponibilidad de un servicio (único por `service_id` + `day_of_week`).
+
+| Columna | Tipo | Descripción |
+|---|---|---|
+| `uuid` | uuid PK | Identificador |
+| `service_id` | bigint FK → services (ON DELETE CASCADE) | Servicio |
+| `day_of_week` | enum `service_schedules_day_of_week_enum` | `MONDAY` … `SUNDAY` |
+| `enabled` | boolean | Día habilitado |
+| `start_time` / `end_time` | varchar(5) nullable | Horas en formato `HH:MM` |
+
+### `service_coverages`
+
+Tabla puente N:M entre servicios y coberturas del profesional.
+
+| Columna | Tipo | Descripción |
+|---|---|---|
+| `service_id` | bigint FK → services (ON DELETE CASCADE) | Servicio |
+| `coverage_id` | bigint FK → professional_coverages (ON DELETE CASCADE) | Cobertura asociada |
+| PK compuesta | (`service_id`, `coverage_id`) | — |
+
+### `work_attributes`
+
+Registro de atributos configurables por oficio (motor de atributos especializados). Único por `work_id` + `key`.
+
+| Columna | Tipo | Descripción |
+|---|---|---|
+| `uuid` | uuid PK | Identificador |
+| `work_id` | bigint FK → works (ON DELETE CASCADE) | Oficio dueño del atributo |
+| `key` | varchar(80) | Clave estable del atributo |
+| `label` | varchar(200) | Etiqueta mostrada |
+| `type` | enum `work_attributes_type_enum` | `SINGLE_SELECT` \| `MULTI_SELECT` \| `BOOLEAN` \| `NUMBER` \| `TEXT` |
+| `help_text` | varchar(255) nullable | Texto de ayuda |
+| `unit` | varchar(30) nullable | Unidad (ej: "m²", "km") |
+| `is_filterable` | boolean | Se usa en filtros facetados |
+| `sort_order` | int | Orden de presentación |
+| `depends_on_key` / `depends_on_value` | varchar(80) nullable | Dependencia condicional entre atributos |
+
+> Nota: la tabla `services` gana la columna `work_id` (FK → works, ON DELETE SET NULL) en esta misma migración, que define qué atributos aplican a cada servicio.
+
+### `work_attribute_options`
+
+Opciones de los atributos de tipo `SINGLE_SELECT` / `MULTI_SELECT`.
+
+| Columna | Tipo | Descripción |
+|---|---|---|
+| `uuid` | uuid PK | Identificador |
+| `attribute_id` | bigint FK → work_attributes (ON DELETE CASCADE) | Atributo dueño |
+| `value` | varchar(80) | Valor almacenado |
+| `label` | varchar(120) | Etiqueta mostrada |
+| `sort_order` | int | Orden de presentación |
+
+### `service_attribute_values`
+
+Valores concretos que un servicio asigna a los atributos de su oficio. Único por `service_id` + `attribute_id`.
+
+| Columna | Tipo | Descripción |
+|---|---|---|
+| `uuid` | uuid PK | Identificador |
+| `service_id` | bigint FK → services (ON DELETE CASCADE) | Servicio |
+| `attribute_id` | bigint FK → work_attributes (ON DELETE CASCADE) | Atributo |
+| `attribute_key` | varchar(80) | Clave del atributo (desnormalizada) |
+| `option_values` | text[] nullable | Valores seleccionados (índice GIN para filtrado facetado) |
+| `value_text` | text nullable | Valor de texto |
+| `value_number` | numeric(12,2) nullable | Valor numérico |
+| `value_bool` | boolean nullable | Valor booleano |
+
+---
+
+## Enums de PostgreSQL
+
+Además de los enums de base (`ban_status`, `booking_status`, `user_role`, `verification_status`, etc.), el motor de atributos y horarios agrega:
+
+| Enum | Valores |
+|---|---|
+| `work_attributes_type_enum` (`WorkAttributeType`) | `SINGLE_SELECT`, `MULTI_SELECT`, `BOOLEAN`, `NUMBER`, `TEXT` |
+| `service_schedules_day_of_week_enum` (`DayOfWeek`) | `MONDAY`, `TUESDAY`, `WEDNESDAY`, `THURSDAY`, `FRIDAY`, `SATURDAY`, `SUNDAY` |
 
 ---
 

@@ -34,10 +34,14 @@ src/
 │
 ├── database/                       # Infraestructura de la base de datos PostgreSQL.
 │   ├── database.module.ts          # Módulo que expone la conexión asíncrona de TypeORM.
-│   ├── migrations/                 # Lote de 25 migraciones modulares ejecutadas por orden de dependencia.
-│   └── seeds/                      # Scripts de poblamiento de base de datos (geographic y works).
+│   ├── migrations/                 # Lote de 35 migraciones modulares ejecutadas por orden de dependencia.
+│   └── seeds/                      # Scripts de poblamiento de base de datos.
+│       ├── roles.seed.ts           # Seeder de los 3 roles del sistema (ADMIN, PROFESSIONAL, CLIENT).
 │       ├── geographic.seed.ts      # Seeder transaccional de departamentos y municipios de Nicaragua.
-│       └── works.seed.ts           # Seeder transaccional de las 67 profesiones/oficios de MarketWorks.
+│       ├── works.seed.ts           # Seeder transaccional de las 67 profesiones/oficios de MarketWorks.
+│       ├── work-attributes.seed.ts # Seeder del registro de atributos especializados por oficio.
+│       ├── subscription-test.seed.ts # Seeder de suscripción de prueba (datos de desarrollo).
+│       └── fix-attribute-labels.ts # Script utilitario para normalizar etiquetas de atributos.
 │
 ├── utils/                          # Constantes, tipos, enums y modelos de respuesta global.
 │   ├── enums.ts                    # Todos los enums de base de datos registrados para GraphQL y TypeORM.
@@ -68,7 +72,11 @@ Para mantener consistencia absoluta en el código, se aplican las siguientes reg
 | Tabla en Base de Datos | `snake_case` plural | `professional_coverages` |
 | Columna en Base de Datos | `snake_case` | `stripe_customer_id` |
 | Propiedad TypeScript | `camelCase` | `stripeCustomerId` |
-| Resolver Gr## 4. Análisis Detallado del Modelo de Datos (22 Tablas en 12 Módulos)
+| Resolver GraphQL | `PascalCase + Resolver` | `ServicesResolver` |
+
+---
+
+## 4. Análisis Detallado del Modelo de Datos (33 Tablas en 12 Módulos)
 
 El esquema relacional de la base de datos se ha agrupado lógicamente en 12 módulos independientes dentro de la carpeta `src/`. Cada entidad cuenta con un identificador numérico interno (`id` autoincremental de tipo `bigint` para búsquedas indexadas y joins eficientes) y un identificador UUID público (`uuid` de tipo `uuid` autogenerado por base de datos) expuesto en la capa GraphQL para protección de IDs internos.
 
@@ -93,12 +101,16 @@ Catálogo de todos los municipios dependientes de cada departamento.
 *   **Entidades**:
     *   `Municipality` (`municipalities`): Nombre del municipio y relación `@ManyToOne` hacia su ciudad/departamento.
 
-### E. Módulo `works` (Categorías y Oficios Globales)
-Maneja el catálogo general de oficios que un profesional puede registrar. Consta de 67 profesiones/oficios detallados para una excelente cobertura de mercado.
+### E. Módulo `works` (Categorías, Oficios Globales y Atributos Especializados)
+Maneja el catálogo general de oficios que un profesional puede registrar. Consta de 67 profesiones/oficios detallados para una excelente cobertura de mercado. Además aloja el **motor de atributos especializados por oficio**.
 *   **Entidades**:
     *   `Work` (`works`): Almacena el nombre único del oficio (ej: "Plomero", "Abogado Penalista"), descripción y URL del ícono representativo.
+    *   `WorkAttribute` (`work_attributes`): Registro/definición de un atributo configurable por oficio (clave, etiqueta, tipo `SINGLE_SELECT`/`MULTI_SELECT`/`BOOLEAN`/`NUMBER`/`TEXT`, unidad, si es filtrable y dependencias condicionales entre atributos).
+    *   `WorkAttributeOption` (`work_attribute_options`): Opciones disponibles para atributos de tipo select.
 *   **Relación**:
-    *   Una categoría de trabajo `Work` tiene una relación de uno a muchos (`@OneToMany`) con la entidad `User` (un profesional puede tener un oficio principal).
+    *   Una categoría de trabajo `Work` tiene una relación de uno a muchos (`@OneToMany`) con la entidad `User` (un profesional puede tener un oficio principal) y con `WorkAttribute`.
+
+> **Motor de atributos especializados (work-attributes engine)**: `WorkAttribute` + `WorkAttributeOption` conforman el *registro* de qué campos existen para cada oficio, y `ServiceAttributeValue` (módulo `services`) almacena los *valores* que cada servicio asigna. Esto alimenta tanto el formulario dinámico de creación de servicios como los filtros facetados de la query `services` (`attributeFilters`, `numericFilters`, `booleanFilters`, con índice GIN sobre `option_values`).
 
 ### F. Módulo `users` (Gestión Unificada de Cuentas y Documentación)
 Módulo central que unifica a los clientes y a los profesionales bajo una misma tabla para simplificar la autenticación, con control estricto de bajas temporales o permanentes.
@@ -108,20 +120,24 @@ Módulo central que unifica a los clientes y a los profesionales bajo una misma 
     *   `ProfessionalCoverage` (`professional_coverages`): Scope de cobertura del profesional (cobertura total de la región de Granada o radial basada en coordenadas GPS y kilómetros).
     *   `UserNotificationSetting` (`user_notification_settings`): Configuración individual de privacidad del usuario para recibir alertas de mensería, reseñas o nuevos servicios.
     *   `UserBlock` (`user_blocks`): Registro de bloqueos mutuos entre usuarios para impedir interacciones.
+    *   `UserAddress` (`user_addresses`): Direcciones guardadas del cliente (etiqueta, referencia, coordenadas GPS y bandera de dirección predeterminada) para asociarlas a una reserva.
 *   **Relaciones**:
     *   `User` se conecta con `Work` (`@ManyToOne`) a través de la columna `work_type_id`.
     *   `User` se conecta con `Role` (`@ManyToOne`) a través de la columna `role_id`.
     *   `User` posee relaciones `@ManyToOne` hacia `City` (`city_id`) y `Municipality` (`municipality_id`).
-    *   `User` posee relaciones `@OneToMany` hacia `UserDoc`, `ProfessionalCoverage` y `UserBlock`.
-    *   `User` posee una relación de uno a uno (`@OneToOne`) con `UserNotificationSetting` configurada de forma inversa (la FK `user_id` reside físicamente en `user_notification_settings` para mantener la independencia en la creación de usuarios).serBlock`.
+    *   `User` posee relaciones `@OneToMany` hacia `UserDoc`, `ProfessionalCoverage`, `UserAddress` y `UserBlock`.
     *   `User` posee una relación de uno a uno (`@OneToOne`) con `UserNotificationSetting` configurada de forma inversa (la FK `user_id` reside físicamente en `user_notification_settings` para mantener la independencia en la creación de usuarios).
 
 ### C. Módulo `services` (Catálogo de Servicios de los Profesionales)
 Contiene las ofertas o paquetes de trabajo estructurados creados por profesionales.
 *   **Entidades**:
-    *   `Service` (`services`): Define el título, descripción, tipo de precio (fijo, por hora, a convenir), precio base, moneda predeterminada (`NIO` por defecto) y estado de activación.
+    *   `Service` (`services`): Define el título, descripción, tipo de precio (fijo, por hora, a convenir), precio base, moneda predeterminada (`NIO` por defecto) y estado de activación. También referencia opcionalmente a un oficio (`work_id`).
+    *   `ServiceSchedule` (`service_schedules`): Horario semanal de disponibilidad del servicio (día de la semana, habilitado, hora de inicio/fin), único por servicio + día.
+    *   `ServiceCoverage` (`service_coverages`): Tabla puente N:M entre `Service` y `ProfessionalCoverage` (zonas de cobertura asignadas al servicio).
+    *   `ServiceAttributeValue` (`service_attribute_values`): Valores que el servicio asigna a los atributos de su oficio (opción(es), texto, número o booleano), único por servicio + atributo.
 *   **Relaciones**:
     *   `Service` está asociado a `User` (`@ManyToOne`) a través de la columna `professional_id` (on delete cascade para limpiar el catálogo si el profesional es eliminado).
+    *   `Service` tiene `@ManyToOne` opcional hacia `Work` (`work_id`) y relaciones `@OneToMany` hacia `ServiceSchedule` y `ServiceAttributeValue`.
 
 ### D. Módulo `bookings` (Contratos, Reseñas y Denuncias de Trabajo)
 Controla el flujo de estados de una orden de trabajo, la reputación tras finalizarla y la mediación del administrador.
@@ -171,10 +187,11 @@ Especialmente estructurado para alto rendimiento, dividiendo las estadísticas g
     *   `AnalyticsProfessionalFinancial` (`analytics_professional_financials`): Ingresos del profesional e indicador mensual de cuota de trabajos (control del límite de 3 trabajos gratuitos mensuales para usuarios sin suscripción activa).
     *   `AnalyticsProfessionalConversion` (`analytics_professional_conversion`): Embudo de negociación en el chat (mensajes abiertos, ofertas enviadas, aceptadas y tasa de conversión).
     *   `AnalyticsProfessionalReputation` (`analytics_professional_reputation`): Calificación promedio acumulada, conteo de reviews y producto/servicio estrella.
+    *   `AnalyticsProfessionalMonthly` (`analytics_professional_monthly`): Serie temporal por año/mes de ingresos (`earnedNio`) y trabajos completados del profesional (alimenta `professionalMonthlyTrend`).
 
-## 5. Diseño y Flujo de las 26 Migraciones Modulares
+## 5. Diseño y Flujo de las 35 Migraciones Modulares
 
-Para garantizar la estabilidad del esquema en entornos compartidos y locales de base de datos sin depender de sincronizaciones automáticas (`synchronize: false`), las migraciones se han dividido de manera modular en **26 archivos independientes** ejecutados secuencialmente a través del timestamp en su nombre de archivo.
+Para garantizar la estabilidad del esquema en entornos compartidos y locales de base de datos sin depender de sincronizaciones automáticas (`synchronize: false`), las migraciones se han dividido de manera modular en **35 archivos independientes** ejecutados secuencialmente a través del timestamp en su nombre de archivo.
 
 El orden de creación de tablas evita conflictos de integridad referencial (claves foráneas) al estructurar la base de datos de la siguiente manera:
 
@@ -239,6 +256,15 @@ graph TD
 | `1719400000210-CreateAnalyticsProfessionalFinancialsTable` | Tabla `analytics_professional_financials` | `users.id` |
 | `1719400000220-CreateAnalyticsProfessionalConversionTable` | Tabla `analytics_professional_conversion` | `users.id` |
 | `1719400000230-CreateAnalyticsProfessionalReputationTable` | Tabla `analytics_professional_reputation` | `users.id`, `services.id` |
+| `1719400000240-AddUserVerificationStatus` | Enum `verification_status` + columna en `users` | `users` |
+| `1719400000250-CreateAnalyticsProfessionalMonthlyTable` | Tabla `analytics_professional_monthly` | `users.id` |
+| `1719400000260-CreateServiceSchedulesTable` | Tabla `service_schedules` + enum `service_schedules_day_of_week_enum` | `services.id` |
+| `1719400000280-CreateServiceCoveragesTable` | Tabla puente `service_coverages` | `services.id`, `professional_coverages.id` |
+| `1719400000290-CreateUserAddressesTable` | Tabla `user_addresses` | `users.id` |
+| `1719400000300-AddBookingStartPin` | Columnas `start_pin` y `started_at` en `bookings` | `bookings` |
+| `1719400000310-AddOnTheWayBookingStatus` | Agrega valor `ON_THE_WAY` al enum `booking_status` | `booking_status` |
+| `1719400000320-AddBookingNotificationType` | Agrega valor `BOOKING` al enum `notification_type` | `notifications` |
+| `1719400000330-CreateWorkAttributes` | Tablas `work_attributes`, `work_attribute_options`, `service_attribute_values` (+ enum `work_attributes_type_enum` y columna `work_id` en `services`) | `works.id`, `services.id` |
 
 ---
 
@@ -254,15 +280,28 @@ Para la administración del esquema y de la base de datos se cuenta con las sigu
     ```bash
     yarn migrations:revert
     ```
-3.  **Ejecutar Seeders (Geografía y Trabajos)**:
+3.  **Ejecutar Seeders base (Roles + Geografía + Trabajos)**:
     ```bash
     yarn db:seed
     ```
-4.  **Compilar el Proyecto**:
+    Ejecuta en orden `roles.seed.ts`, `geographic.seed.ts` y `works.seed.ts`.
+4.  **Sembrar el registro de atributos por oficio**:
+    ```bash
+    yarn db:seed:work-attributes
+    ```
+5.  **Sembrar suscripción de prueba (desarrollo)**:
+    ```bash
+    yarn db:seed:subscription
+    ```
+6.  **Normalizar etiquetas de atributos (script utilitario)**:
+    ```bash
+    yarn db:fix:attribute-labels
+    ```
+7.  **Compilar el Proyecto**:
     ```bash
     yarn build
     ```
-5.  **Iniciar Servidor en Modo Watch (Desarrollo)**:
+8.  **Iniciar Servidor en Modo Watch (Desarrollo)**:
     ```bash
     yarn start:dev
     ```

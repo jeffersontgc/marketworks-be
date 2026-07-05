@@ -14,7 +14,7 @@ Internet
 │  1. Body Size Limit (1MB) — Anti-DoS               │
 │  2. Helmet Headers HTTP — Anti-Phishing/XSS        │
 │  3. CORS Estricto — Anti-Phishing/CSRF             │
-│  4. Rate Limiting Global (100 req/min)             │
+│  4. Rate Limiting selectivo (solo endpoints auth)  │
 │  5. Rate Limiting Auth (10 req/15min)              │
 │  6. Rate Limiting Strict (5 req/15min)             │
 │  7. ValidationPipe — Anti-injection/property       │
@@ -73,13 +73,15 @@ FRONTEND_URL=https://app.marketworks.cl,https://admin.marketworks.cl
 
 **Módulo**: `@nestjs/throttler` — **Archivo**: [app.module.ts](../src/app.module.ts)
 
+> **Importante**: **NO existe un `ThrottlerGuard` global**. El propio `app.module.ts` lo documenta: *"Sin ThrottlerGuard global: el rate limiting se aplica de forma explícita solo en los endpoints/mutations de autenticación (login y register)."* El perfil `default` (100 req/min) está **definido** en la configuración del `ThrottlerModule` pero **no se aplica** a todos los endpoints; solo los perfiles referenciados vía `@Throttle` en los endpoints de auth entran en vigor.
+
 ### Perfiles de Throttling
 
-| Perfil | Límite | Ventana | Endpoints |
+| Perfil | Límite | Ventana | Dónde se aplica |
 |---|---|---|---|
-| `default` | 100 requests | 1 minuto | Todos los endpoints REST |
-| `auth` | 10 requests | 15 minutos | `POST /auth/login`, `POST /auth/register` |
-| `strict` | 5 requests | 15 minutos | `POST /auth/refresh-token` |
+| `default` | 100 requests | 1 minuto | Definido pero **no aplicado globalmente** |
+| `auth` | 10 requests | 15 minutos | `POST /auth/login`, `POST /auth/register` (vía `@Throttle`) |
+| `strict` | 5 requests | 15 minutos | `POST /auth/refresh-token` (vía `@Throttle`) |
 
 ### Respuesta al superar el límite
 
