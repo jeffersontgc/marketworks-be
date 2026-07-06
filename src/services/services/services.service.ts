@@ -184,7 +184,9 @@ export class ServicesService {
       });
 
     booleans.forEach((f, i) => {
-      conditions.push(`(sav.attribute_key = :bk${i} AND sav.value_bool = :bv${i})`);
+      conditions.push(
+        `(sav.attribute_key = :bk${i} AND sav.value_bool = :bv${i})`,
+      );
       params[`bk${i}`] = f.key;
       params[`bv${i}`] = f.value;
       keys.add(f.key);
@@ -342,9 +344,7 @@ export class ServicesService {
     return service;
   }
 
-  private async resolveWorkId(
-    workUuid?: string,
-  ): Promise<number | undefined> {
+  private async resolveWorkId(workUuid?: string): Promise<number | undefined> {
     if (!workUuid) return undefined;
     const work = await this.workRepo.findOne({ where: { uuid: workUuid } });
     if (!work) throw new NotFoundException(`Oficio ${workUuid} no existe`);
@@ -352,8 +352,14 @@ export class ServicesService {
   }
 
   async create(args: CreateServiceInput): Promise<SuccessResponse> {
-    const { professionalUuid, schedules, coverageUuids, workUuid, attributes, ...rest } =
-      args;
+    const {
+      professionalUuid,
+      schedules,
+      coverageUuids,
+      workUuid,
+      attributes,
+      ...rest
+    } = args;
 
     const professional = await this.userRepo.findOne({
       where: { uuid: professionalUuid },

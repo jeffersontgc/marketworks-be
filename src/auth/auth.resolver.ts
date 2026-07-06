@@ -67,6 +67,42 @@ export class AuthResolver {
     return result;
   }
 
+  // ─── Google (móvil: idToken de expo-auth-session) ───────────────────────────
+
+  @Mutation(() => AuthResponse)
+  @UseGuards(GqlThrottlerGuard)
+  @Throttle({ auth: {} })
+  async loginWithGoogle(
+    @Args('idToken') idToken: string,
+    @Context() ctx: { res: Response },
+  ): Promise<AuthResponse> {
+    const result = await this.authService.loginWithGoogle(idToken);
+    this.setRefreshCookie(ctx.res, result.user);
+    return result;
+  }
+
+  // ─── Restablecer contraseña (código por email) ───────────────────────────────
+
+  @Mutation(() => SuccessResponse)
+  @UseGuards(GqlThrottlerGuard)
+  @Throttle({ auth: {} })
+  requestPasswordReset(
+    @Args('email') email: string,
+  ): Promise<SuccessResponse> {
+    return this.authService.requestPasswordReset(email);
+  }
+
+  @Mutation(() => SuccessResponse)
+  @UseGuards(GqlThrottlerGuard)
+  @Throttle({ auth: {} })
+  resetPassword(
+    @Args('email') email: string,
+    @Args('code') code: string,
+    @Args('newPassword') newPassword: string,
+  ): Promise<SuccessResponse> {
+    return this.authService.resetPassword(email, code, newPassword);
+  }
+
   // ─── Refresh Token ─────────────────────────────────────────────────────────
 
   @Mutation(() => AuthResponse)

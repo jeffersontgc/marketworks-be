@@ -12,9 +12,10 @@ Descripción detallada de cada módulo NestJS, su responsabilidad y sus dependen
 
 | Archivo | Tipo | Descripción |
 |---|---|---|
-| `auth.service.ts` | Service | Lógica de registro, login, refresh y OAuth |
+| `auth.service.ts` | Service | Lógica de registro, login, refresh, OAuth, login con idToken de Google y restablecimiento de contraseña por código (email vía Resend) |
 | `auth.controller.ts` | Controller (REST) | Endpoints REST documentados en Swagger |
-| `auth.resolver.ts` | Resolver (GraphQL) | Mutations: `registerClient`, `registerProfessional`, `login`, `logout`, `refreshToken`. Query: `me` |
+| `auth.resolver.ts` | Resolver (GraphQL) | Mutations: `registerClient`, `registerProfessional`, `login`, `loginWithGoogle`, `requestPasswordReset`, `resetPassword`, `logout`, `refreshToken`. Query: `me` |
+| `guards/gql-throttler.guard.ts` | Guard | Rate limiting de mutations de auth (`@Throttle({ auth: {} })`) |
 | `strategies/jwt.strategy.ts` | Strategy | Valida el Bearer Token en requests |
 | `strategies/google.strategy.ts` | Strategy | Maneja el flujo OAuth 2.0 con Google |
 | `guards/jwt-auth.guard.ts` | Guard | Protege endpoints REST con JWT |
@@ -67,6 +68,8 @@ Descripción detallada de cada módulo NestJS, su responsabilidad y sus dependen
 | `isVerified` | boolean | Cuenta verificada |
 | `verificationStatus` | enum | `UNVERIFIED` \| `PENDING` \| `VERIFIED` \| `REJECTED` |
 | `pictureProfile` | varchar | URL de foto de perfil |
+| `passwordResetCode` | varchar nullable | Hash bcrypt del código de restablecimiento (`@HideField`, oculto en GraphQL) |
+| `passwordResetExpires` | timestamp nullable | Expiración del código de restablecimiento — 15 min (`@HideField`, oculto en GraphQL) |
 
 ### Campos calculados de `User` (field resolvers)
 

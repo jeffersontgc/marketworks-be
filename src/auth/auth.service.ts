@@ -2,6 +2,7 @@ import {
   Injectable,
   UnauthorizedException,
   ConflictException,
+  BadRequestException,
   Inject,
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
@@ -143,6 +144,113 @@ export class AuthService {
       accessToken: this.generateAccessToken(user),
       user,
     };
+  }
+
+  // ────────────────────────────────────────────────────────────────────────────
+  // Google (móvil): verifica el idToken de expo-auth-session y reutiliza googleLogin
+  // ────────────────────────────────────────────────────────────────────────────
+  async loginWithGoogle(idToken: string): Promise<AuthResponse> {
+    const res = await fetch(
+      `https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(idToken)}`,
+    );
+    if (!res.ok) {
+      throw new UnauthorizedException('Token de Google inválido.');
+    }
+    const p = (await res.json()) as {
+      aud?: string;
+      sub?: string;
+      email?: string;
+      given_name?: string;
+      family_name?: string;
+      name?: string;
+      picture?: string;
+    };
+    // Auds permitidas: el client id del backend + los del app (env, separados por coma).
+    const allowed = [
+      this.configService.google.clientId,
+      ...(process.env.GOOGLE_ALLOWED_AUDS || '')
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean),
+    ].filter(Boolean);
+    if (!p.aud || !allowed.includes(p.aud)) {
+      throw new UnauthorizedException('Audiencia de Google no permitida.');
+    }
+    if (!p.sub || !p.email) {
+      throw new UnauthorizedException('El token de Google no trae datos.');
+    }
+    return this.googleLogin({
+      googleId: p.sub,
+      email: p.email,
+      firstname: p.given_name || p.name || '',
+      lastname: p.family_name || '',
+      picture: p.picture || null,
+    });
+  }
+
+  // ────────────────────────────────────────────────────────────────────────────
+  // Restablecimiento de contraseña por código (email vía Resend)
+  // ────────────────────────────────────────────────────────────────────────────
+  async requestPasswordReset(email: string): Promise<SuccessResponse> {
+    const user = await this.usersService.findByEmail(email);
+    // Solo cuentas locales (con contraseña). No revelamos si el correo existe.
+    if (user && user.password) {
+      const code = String(Math.floor(100000 + Math.random() * 900000));
+      user.passwordResetCode = await bcrypt.hash(code, 10);
+      user.passwordResetExpires = new Date(Date.now() + 15 * 60 * 1000);
+      await this.userRepo.save(user);
+      await this.sendResetEmail(user.email, code, user.firstname);
+    }
+    return {
+      status: 'ok',
+      message: 'Si el correo existe, enviamos un código.',
+    };
+  }
+
+  async resetPassword(
+    email: string,
+    code: string,
+    newPassword: string,
+  ): Promise<SuccessResponse> {
+    const user = await this.usersService.findByEmail(email);
+    if (!user || !user.passwordResetCode || !user.passwordResetExpires) {
+      throw new BadRequestException('Código inválido o expirado.');
+    }
+    if (user.passwordResetExpires.getTime() < Date.now()) {
+      throw new BadRequestException('El código expiró. Solicite uno nuevo.');
+    }
+    const valid = await bcrypt.compare(code, user.passwordResetCode);
+    if (!valid) {
+      throw new BadRequestException('Código incorrecto.');
+    }
+    user.password = await bcrypt.hash(newPassword, 12);
+    user.passwordResetCode = null;
+    user.passwordResetExpires = null;
+    await this.userRepo.save(user);
+    return { status: 'ok', message: 'Contraseña actualizada.' };
+  }
+
+  private async sendResetEmail(
+    to: string,
+    code: string,
+    name?: string,
+  ): Promise<void> {
+    const apiKey = process.env.RESEND_API_KEY;
+    const from = process.env.RESEND_FROM || 'MarketWorks <onboarding@resend.dev>';
+    if (!apiKey) return; // sin credencial no enviamos (código queda seteado igual)
+    await fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        from,
+        to,
+        subject: 'Código para restablecer su contraseña',
+        html: `<p>Hola ${name ?? ''},</p><p>Su código para restablecer la contraseña en MarketWorks es:</p><h2 style="letter-spacing:6px">${code}</h2><p>Vence en 15 minutos. Si no lo solicitó, ignore este correo.</p>`,
+      }),
+    });
   }
 
   // ────────────────────────────────────────────────────────────────────────────

@@ -70,6 +70,8 @@ Diagrama de entidades y relaciones del sistema.
 | `city_id` | bigint FK nullable | Ciudad del usuario |
 | `municipality_id` | bigint FK nullable | Municipio del usuario |
 | `work_type_id` | bigint FK nullable | Tipo de trabajo (solo profesionales) |
+| `password_reset_code` | varchar(255) nullable | Hash bcrypt del código de restablecimiento de contraseña (`@HideField`, no expuesto en GraphQL) |
+| `password_reset_expires` | timestamp nullable | Expiración del código de restablecimiento (15 min) (`@HideField`, no expuesto en GraphQL) |
 | `createdAt` | timestamp | Fecha de creación |
 | `updatedAt` | timestamp | Última actualización |
 | `deletedAt` | timestamp nullable | Soft delete |

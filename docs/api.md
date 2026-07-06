@@ -83,7 +83,27 @@ mutation { logout { status message } }
 
 # Perfil propio (protegido)
 query { me { uuid firstname lastname email role { value } banType verificationStatus } }
+
+# Login con Google (móvil): idToken de expo-auth-session
+mutation LoginWithGoogle($idToken: String!) {
+  loginWithGoogle(idToken: $idToken) {
+    accessToken
+    user { uuid firstname lastname email role { value } }
+  }
+}
+
+# Solicitar código de restablecimiento de contraseña (se envía por email)
+mutation { requestPasswordReset(email: "juan@example.com") { status message } }
+
+# Restablecer contraseña con el código recibido
+mutation {
+  resetPassword(email: "juan@example.com", code: "123456", newPassword: "nuevaPass123") {
+    status message
+  }
+}
 ```
+
+> `loginWithGoogle`, `requestPasswordReset` y `resetPassword` están protegidas con `GqlThrottlerGuard` + `@Throttle({ auth: {} })` (mismo límite que `login`/`register`). `requestPasswordReset` siempre responde `ok` aunque el correo no exista (no revela cuentas) y solo actúa sobre cuentas locales con contraseña.
 
 **`RegisterInput`** (los campos obligatorios llevan `!`):
 

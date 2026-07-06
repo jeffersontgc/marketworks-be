@@ -43,6 +43,50 @@ Cliente                    Backend                    Google
   │    (frontend/auth/callback)│
 ```
 
+## Flujo de Google con idToken (app móvil)
+
+La app móvil (expo-auth-session) obtiene un `idToken` directamente de Google y lo envía a la mutation GraphQL `loginWithGoogle`. Este flujo coexiste con el flujo REST `/auth/google` + callback (que no se removió).
+
+```
+App (Expo)                 Backend                    Google
+  │                           │                          │
+  ├─ obtiene idToken ─────────┼─────────────────────────►│
+  │  (expo-auth-session)       │                          │
+  ├─ loginWithGoogle(idToken) ►│                          │
+  │                           ├── GET tokeninfo?id_token=►│
+  │                           │◄── payload (aud, sub…) ───┤
+  │                           ├── Valida que `aud` esté en las audiencias permitidas
+  │                           │   (config GOOGLE_CLIENT_ID + GOOGLE_ALLOWED_AUDS)
+  │                           ├── Reutiliza googleLogin() → upsert del usuario
+  │                           ├── Genera tokens + setea cookie mw_refresh_token
+  │◄── { accessToken, user } ─┤
+```
+
+Verifica el token contra `https://oauth2.googleapis.com/tokeninfo?id_token=…`. Las audiencias permitidas son el `GOOGLE_CLIENT_ID` de la config más los IDs de `GOOGLE_ALLOWED_AUDS` (client IDs de web + android, separados por coma). Si el `aud` no está permitido o falta `sub`/`email`, lanza `UnauthorizedException`.
+
+## Flujo de Restablecimiento de Contraseña (código por email)
+
+Solo para cuentas locales (con contraseña); las cuentas Google no aplican. Usa dos mutations GraphQL y envía el código por email vía Resend.
+
+```
+Cliente                    Backend                    Resend
+  │                           │                          │
+  ├─ requestPasswordReset ───►│                          │
+  │  (email)                   ├── Genera código de 6 dígitos
+  │                           ├── Guarda hash bcrypt + expiración (15 min) en el usuario
+  │                           ├── Envía el código por email ──────►│
+  │◄── { status: ok } ────────┤  (siempre ok, no revela si existe) │
+  │                           │                          │
+  ├─ resetPassword ──────────►│                          │
+  │  (email, code, newPassword)├── Valida código y expiración
+  │                           ├── Actualiza password (bcrypt) y limpia el código
+  │◄── { status: ok } ────────┤
+```
+
+- `requestPasswordReset(email)` siempre responde `ok` aunque el correo no exista (no revela cuentas). Si falta `RESEND_API_KEY`, el correo no se envía pero el código igual queda guardado.
+- `resetPassword(email, code, newPassword)` valida el código contra su hash y su expiración; si es incorrecto o venció, lanza `BadRequestException`.
+- Las tres mutations nuevas (`loginWithGoogle`, `requestPasswordReset`, `resetPassword`) están protegidas con `GqlThrottlerGuard` + `@Throttle({ auth: {} })`.
+
 ## Flujo de Refresh Token
 
 ```
@@ -166,6 +210,26 @@ mutation {
 # Cerrar sesión
 mutation {
   logout { status message }
+}
+
+# Login con Google desde la app (idToken de expo-auth-session)
+mutation {
+  loginWithGoogle(idToken: "<google-id-token>") {
+    accessToken
+    user { uuid email }
+  }
+}
+
+# Solicitar código de restablecimiento de contraseña (se envía por email)
+mutation {
+  requestPasswordReset(email: "juan@example.com") { status message }
+}
+
+# Restablecer contraseña con el código recibido
+mutation {
+  resetPassword(email: "juan@example.com", code: "123456", newPassword: "nuevaPass123") {
+    status message
+  }
 }
 
 # Obtener perfil (requiere Authorization: Bearer <token>)

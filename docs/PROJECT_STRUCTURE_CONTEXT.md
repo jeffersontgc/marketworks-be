@@ -34,7 +34,7 @@ src/
 │
 ├── database/                       # Infraestructura de la base de datos PostgreSQL.
 │   ├── database.module.ts          # Módulo que expone la conexión asíncrona de TypeORM.
-│   ├── migrations/                 # Lote de 35 migraciones modulares ejecutadas por orden de dependencia.
+│   ├── migrations/                 # Lote de 36 migraciones modulares ejecutadas por orden de dependencia.
 │   └── seeds/                      # Scripts de poblamiento de base de datos.
 │       ├── roles.seed.ts           # Seeder de los 3 roles del sistema (ADMIN, PROFESSIONAL, CLIENT).
 │       ├── geographic.seed.ts      # Seeder transaccional de departamentos y municipios de Nicaragua.
@@ -85,6 +85,8 @@ Maneja el registro, inicio de sesión y renovación de credenciales del sistema 
 *   **Seguridad**:
     *   **Login local**: Con hasheo de contraseñas mediante `bcrypt` y firma de par de tokens (Access Token corto y Refresh Token de larga duración almacenado en cookies `httpOnly` seguras).
     *   **Google OAuth 2.0**: Integración a nivel REST (`/auth/google` y `/auth/google/callback`) usando las estrategias nativas de `passport` y `passport-google-oauth20` para verificar perfiles y vincularlos a cuentas existentes de forma segura.
+    *   **Google desde la app móvil (idToken)**: Mutation GraphQL `loginWithGoogle(idToken)` que verifica el idToken de expo-auth-session contra `tokeninfo` de Google, valida la audiencia (`GOOGLE_CLIENT_ID` + `GOOGLE_ALLOWED_AUDS`) y reutiliza el upsert de `googleLogin()`.
+    *   **Restablecimiento de contraseña por código**: `requestPasswordReset` genera un código de 6 dígitos (hash bcrypt + expiración de 15 min) y lo envía por email vía Resend; `resetPassword` lo valida y actualiza la contraseña. Solo para cuentas locales. Las tres mutations nuevas usan `GqlThrottlerGuard` + `@Throttle({ auth: {} })`.
 
 ### B. Módulo `roles` (Roles del Sistema)
 Maneja los tipos de acceso o privilegios que un usuario puede tener en la plataforma.
@@ -189,9 +191,9 @@ Especialmente estructurado para alto rendimiento, dividiendo las estadísticas g
     *   `AnalyticsProfessionalReputation` (`analytics_professional_reputation`): Calificación promedio acumulada, conteo de reviews y producto/servicio estrella.
     *   `AnalyticsProfessionalMonthly` (`analytics_professional_monthly`): Serie temporal por año/mes de ingresos (`earnedNio`) y trabajos completados del profesional (alimenta `professionalMonthlyTrend`).
 
-## 5. Diseño y Flujo de las 35 Migraciones Modulares
+## 5. Diseño y Flujo de las 36 Migraciones Modulares
 
-Para garantizar la estabilidad del esquema en entornos compartidos y locales de base de datos sin depender de sincronizaciones automáticas (`synchronize: false`), las migraciones se han dividido de manera modular en **35 archivos independientes** ejecutados secuencialmente a través del timestamp en su nombre de archivo.
+Para garantizar la estabilidad del esquema en entornos compartidos y locales de base de datos sin depender de sincronizaciones automáticas (`synchronize: false`), las migraciones se han dividido de manera modular en **36 archivos independientes** ejecutados secuencialmente a través del timestamp en su nombre de archivo.
 
 El orden de creación de tablas evita conflictos de integridad referencial (claves foráneas) al estructurar la base de datos de la siguiente manera:
 
@@ -265,6 +267,7 @@ graph TD
 | `1719400000310-AddOnTheWayBookingStatus` | Agrega valor `ON_THE_WAY` al enum `booking_status` | `booking_status` |
 | `1719400000320-AddBookingNotificationType` | Agrega valor `BOOKING` al enum `notification_type` | `notifications` |
 | `1719400000330-CreateWorkAttributes` | Tablas `work_attributes`, `work_attribute_options`, `service_attribute_values` (+ enum `work_attributes_type_enum` y columna `work_id` en `services`) | `works.id`, `services.id` |
+| `1719400000340-AddPasswordReset` | Columnas `password_reset_code` y `password_reset_expires` en `users` | `users` |
 
 ---
 

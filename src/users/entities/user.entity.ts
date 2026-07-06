@@ -71,6 +71,14 @@ export class User {
   @HideField()
   password?: string;
 
+  @Column({ name: 'password_reset_code', type: 'varchar', length: 255, nullable: true })
+  @HideField()
+  passwordResetCode?: string | null;
+
+  @Column({ name: 'password_reset_expires', type: 'timestamp', nullable: true })
+  @HideField()
+  passwordResetExpires?: Date | null;
+
   @ApiProperty({ description: 'Proveedor de autenticación', example: 'local' })
   @Column({
     name: 'auth_provider',

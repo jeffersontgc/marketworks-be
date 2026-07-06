@@ -29,6 +29,15 @@ JWT_REFRESH_EXPIRATION=7d
 GOOGLE_CLIENT_ID=your-google-client-id
 GOOGLE_CLIENT_SECRET=your-google-client-secret
 GOOGLE_CALLBACK_URL=http://localhost:3000/auth/google/callback
+# Client IDs de Google permitidos como audiencia del idToken (app móvil).
+# Separar con coma (ej. el client id web + el android). Usado por loginWithGoogle.
+GOOGLE_ALLOWED_AUDS=web-client-id.apps.googleusercontent.com,android-client-id.apps.googleusercontent.com
+
+# ── Email transaccional (Resend) ─────────────────────────────────
+# Usado para enviar el código de restablecimiento de contraseña.
+# Si RESEND_API_KEY falta, no se envía el correo (el código igual se guarda).
+RESEND_API_KEY=re_...
+RESEND_FROM=MarketWorks <no-reply@tudominio.com>
 
 # ── Frontend ─────────────────────────────────────────────────────
 # Soporta múltiples orígenes separados por coma para CORS:
@@ -99,9 +108,19 @@ SENTRY_DSN=https://...@sentry.io/...
 
 | Variable | Tipo | Requerido | Descripción |
 |---|---|---|---|
-| `GOOGLE_CLIENT_ID` | string | Para OAuth | Client ID de Google Cloud Console |
+| `GOOGLE_CLIENT_ID` | string | Para OAuth | Client ID de Google Cloud Console. También se usa como audiencia permitida del idToken en `loginWithGoogle` |
 | `GOOGLE_CLIENT_SECRET` | string | Para OAuth | Client Secret de Google Cloud Console |
 | `GOOGLE_CALLBACK_URL` | string | Para OAuth | URL de callback registrada en Google. Ej: `https://api.marketworks.cl/auth/google/callback` |
+| `GOOGLE_ALLOWED_AUDS` | string (csv) | Para login móvil | Client IDs adicionales permitidos como audiencia (`aud`) del idToken en `loginWithGoogle` (ej. client id web + android), separados por coma |
+
+### Email transaccional (Resend)
+
+Usado por el flujo de restablecimiento de contraseña (`requestPasswordReset`) para enviar el código por correo vía la API de Resend (`https://api.resend.com/emails`).
+
+| Variable | Tipo | Requerido | Descripción |
+|---|---|---|---|
+| `RESEND_API_KEY` | string | Para enviar emails | API key de Resend. Si falta, el correo no se envía pero el código igual se guarda en el usuario |
+| `RESEND_FROM` | string | No (def: `MarketWorks <onboarding@resend.dev>`) | Remitente del correo. Ej: `MarketWorks <no-reply@tudominio.com>` |
 
 ### Seguridad / CORS
 
