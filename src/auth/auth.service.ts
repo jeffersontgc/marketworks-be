@@ -236,8 +236,25 @@ export class AuthService {
     name?: string,
   ): Promise<void> {
     const apiKey = process.env.RESEND_API_KEY;
-    const from = process.env.RESEND_FROM || 'MarketWorks <onboarding@resend.dev>';
-    if (!apiKey) return; // sin credencial no enviamos (código queda seteado igual)
+    const from =
+      process.env.RESEND_FROM || 'MarketWorks <onboarding@resend.dev>';
+    if (!apiKey) return;
+
+    const greetingName = name ? ` ${name}` : '';
+    const text = [
+      `Hola${greetingName},`,
+      '',
+      'Recibimos una solicitud para restablecer la contraseña de su cuenta de MarketWorks.',
+      `Su código de verificación es: ${code}`,
+      'El código vence en 15 minutos.',
+      '',
+      'Si no solicitó este cambio, ignore este correo; su contraseña seguirá siendo la misma.',
+      '',
+      '— Equipo de MarketWorks',
+    ].join('\n');
+
+    const html = this.buildResetEmailHtml(code, greetingName);
+
     await fetch('https://api.resend.com/emails', {
       method: 'POST',
       headers: {
@@ -247,10 +264,96 @@ export class AuthService {
       body: JSON.stringify({
         from,
         to,
-        subject: 'Código para restablecer su contraseña',
-        html: `<p>Hola ${name ?? ''},</p><p>Su código para restablecer la contraseña en MarketWorks es:</p><h2 style="letter-spacing:6px">${code}</h2><p>Vence en 15 minutos. Si no lo solicitó, ignore este correo.</p>`,
+        subject: `Su código de verificación: ${code}`,
+        html,
+        text,
       }),
     });
+  }
+
+  /** Template HTML del correo de restablecimiento (tabla + estilos inline). */
+  private buildResetEmailHtml(code: string, greetingName: string): string {
+    const year = new Date().getFullYear();
+    return `<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light" />
+    <title>Código de verificación</title>
+  </head>
+  <body style="margin:0;padding:0;background-color:#f4f2f7;">
+    <!-- preheader (oculto) -->
+    <div style="display:none;max-height:0;overflow:hidden;opacity:0;">
+      Su código para restablecer la contraseña vence en 15 minutos.
+    </div>
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:#f4f2f7;padding:24px 12px;font-family:Helvetica,Arial,sans-serif;">
+      <tr>
+        <td align="center">
+          <table role="presentation" width="480" cellpadding="0" cellspacing="0" style="width:480px;max-width:100%;background-color:#ffffff;border-radius:20px;overflow:hidden;box-shadow:0 6px 24px rgba(30,27,46,0.08);">
+            <!-- Header -->
+            <tr>
+              <td align="center" style="background-color:#1e1b2e;padding:36px 24px 28px;">
+                <div style="font-size:26px;font-weight:800;color:#ffffff;letter-spacing:-0.5px;">
+                  Market<span style="color:#ff6a4c;">Works</span>
+                </div>
+                <div style="margin-top:6px;font-size:13px;color:rgba(255,255,255,0.65);">
+                  Servicios profesionales de confianza
+                </div>
+              </td>
+            </tr>
+            <!-- Body -->
+            <tr>
+              <td style="padding:32px 32px 8px;">
+                <p style="margin:0 0 4px;font-size:18px;font-weight:700;color:#1e1b2e;">
+                  Hola${greetingName},
+                </p>
+                <p style="margin:0 0 24px;font-size:15px;line-height:1.6;color:#4b4761;">
+                  Recibimos una solicitud para restablecer la contraseña de su cuenta.
+                  Use el siguiente código de verificación para continuar:
+                </p>
+              </td>
+            </tr>
+            <!-- Código -->
+            <tr>
+              <td align="center" style="padding:0 32px;">
+                <div style="display:inline-block;background-color:#fff3ef;border:1px solid #ffd6c9;border-radius:14px;padding:18px 28px;">
+                  <span style="font-size:34px;font-weight:800;letter-spacing:10px;color:#f2552f;font-family:'Courier New',monospace;">
+                    ${code}
+                  </span>
+                </div>
+                <p style="margin:14px 0 0;font-size:13px;color:#8a8699;">
+                  Este código vence en <strong style="color:#1e1b2e;">15 minutos</strong>.
+                </p>
+              </td>
+            </tr>
+            <!-- Nota de seguridad -->
+            <tr>
+              <td style="padding:28px 32px 0;">
+                <div style="border-top:1px solid #eceaf1;padding-top:20px;">
+                  <p style="margin:0;font-size:13px;line-height:1.6;color:#8a8699;">
+                    Si usted no solicitó este cambio, puede ignorar este correo con tranquilidad; su contraseña seguirá siendo la misma. Por su seguridad, nunca comparta este código con nadie.
+                  </p>
+                </div>
+              </td>
+            </tr>
+            <!-- Footer -->
+            <tr>
+              <td align="center" style="padding:28px 32px 32px;">
+                <p style="margin:0;font-size:12px;color:#b3b0bf;">
+                  © ${year} MarketWorks · Nicaragua
+                </p>
+                <p style="margin:4px 0 0;font-size:12px;color:#b3b0bf;">
+                  Este es un correo automático, por favor no responda.
+                </p>
+              </td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+    </table>
+  </body>
+</html>`;
   }
 
   // ────────────────────────────────────────────────────────────────────────────
@@ -457,4 +560,3 @@ export class AuthService {
     return { status: 'ok', message: 'Sesión cerrada correctamente' };
   }
 }
-

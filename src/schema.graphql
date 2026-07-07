@@ -335,7 +335,6 @@ type User {
   unreadMessages: Int!
   rating: Float!
   reviewsCount: Int!
-  earningsThisMonth: Float!
 }
 
 enum VerificationStatus {
@@ -594,6 +593,9 @@ type Mutation {
   registerClient(input: RegisterInput!): AuthResponse!
   registerProfessional(input: RegisterInput!): AuthResponse!
   login(input: LoginInput!): AuthResponse!
+  loginWithGoogle(idToken: String!): AuthResponse!
+  requestPasswordReset(email: String!): SuccessResponse!
+  resetPassword(email: String!, code: String!, newPassword: String!): SuccessResponse!
   refreshToken: AuthResponse!
   logout: SuccessResponse!
   updateMyProfile(input: UpdateMyProfileInput!): SuccessResponse!
