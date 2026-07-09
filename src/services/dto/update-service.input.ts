@@ -35,6 +35,11 @@ export class UpdateServiceInput {
   @IsOptional()
   @IsString()
   @Field(() => String, { nullable: true })
+  photo?: string;
+
+  @IsOptional()
+  @IsString()
+  @Field(() => String, { nullable: true })
   priceType?: string;
 
   @IsOptional()

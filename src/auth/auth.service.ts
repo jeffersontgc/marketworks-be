@@ -450,6 +450,13 @@ export class AuthService {
     const saved = await this.userRepo.save(user);
     saved.role = role;
 
+    // Ciudad, municipio y ubicación precisa (los 3 obligatorios al registrarse).
+    await this.usersService.updateMyProfile(saved.uuid, {
+      cityUuid: input.cityUuid,
+      municipalityUuid: input.municipalityUuid,
+      location: input.location,
+    });
+
     // El cliente arranca con 1 dirección (su ubicación precisa) marcada como default.
     await this.addressRepo.save(
       this.addressRepo.create({
@@ -493,20 +500,15 @@ export class AuthService {
     const saved = await this.userRepo.save(user);
     saved.role = role;
 
-    // Perfil inicial opcional (oficio, idiomas, bilingüe, emergencias).
-    if (
-      input.workTypeUuid ||
-      input.languages ||
-      input.isBilingual !== undefined ||
-      input.handlesEmergencies !== undefined
-    ) {
-      await this.usersService.updateMyProfile(saved.uuid, {
-        workTypeUuid: input.workTypeUuid,
-        languages: input.languages,
-        isBilingual: input.isBilingual,
-        handlesEmergencies: input.handlesEmergencies,
-      });
-    }
+    // Ciudad + municipio (obligatorios) y perfil inicial opcional del profesional.
+    await this.usersService.updateMyProfile(saved.uuid, {
+      cityUuid: input.cityUuid,
+      municipalityUuid: input.municipalityUuid,
+      workTypeUuid: input.workTypeUuid,
+      languages: input.languages,
+      isBilingual: input.isBilingual,
+      handlesEmergencies: input.handlesEmergencies,
+    });
 
     return {
       accessToken: this.generateAccessToken(saved),

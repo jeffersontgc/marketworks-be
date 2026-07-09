@@ -1,4 +1,4 @@
-import { Resolver, Query, Mutation, Args } from '@nestjs/graphql';
+import { Resolver, Query, Mutation, Args, Int } from '@nestjs/graphql';
 import { Work } from '../entities/work.entity';
 import { WorksService } from '../services/works.service';
 import { WorksPaginated } from '../models/works';
@@ -14,6 +14,14 @@ export class WorksResolver {
   @Query(() => WorksPaginated, { name: 'works' })
   findAll(@Args() args: FetchWorksArgs) {
     return this.worksService.findAll(args);
+  }
+
+  @Query(() => [Work], { name: 'popularWorks' })
+  findPopular(
+    @Args('limit', { type: () => Int, nullable: true, defaultValue: 12 })
+    limit: number,
+  ) {
+    return this.worksService.findPopular(limit);
   }
 
   @Query(() => Work, { name: 'work' })

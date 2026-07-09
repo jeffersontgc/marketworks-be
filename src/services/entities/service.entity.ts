@@ -51,6 +51,10 @@ export class Service {
   @Field(() => String, { nullable: true })
   iconUrl?: string;
 
+  @Column({ type: 'varchar', length: 512, nullable: true })
+  @Field(() => String, { nullable: true })
+  photo?: string;
+
   @Column({ name: 'price_type', type: 'varchar', length: 50 })
   @Field(() => String)
   priceType: string;

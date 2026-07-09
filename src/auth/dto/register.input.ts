@@ -74,6 +74,18 @@ export class RegisterInput {
   @Field(() => LocationInput)
   location: LocationInput;
 
+  @ApiProperty({ description: 'UUID del departamento (ciudad) del usuario' })
+  @IsNotEmpty()
+  @IsUUID()
+  @Field(() => String)
+  cityUuid: string;
+
+  @ApiProperty({ description: 'UUID del municipio del usuario' })
+  @IsNotEmpty()
+  @IsUUID()
+  @Field(() => String)
+  municipalityUuid: string;
+
   // ─── Campos opcionales del profesional (perfil inicial) ───────────────────────
 
   @ApiPropertyOptional({ description: 'UUID del oficio principal' })

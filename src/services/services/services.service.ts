@@ -4,6 +4,7 @@ import {
   Repository,
   ILike,
   In,
+  Not,
   Between,
   MoreThanOrEqual,
   LessThanOrEqual,
@@ -275,12 +276,14 @@ export class ServicesService {
 
     const where: any = {};
     if (search) where.title = ILike(`%${search}%`);
-    if (workUuid) where.work = { uuid: workUuid };
     if (onlyActive) where.isActive = true;
 
     // Filtros del profesional por igualdad / relación.
     const proWhere: any = {};
     if (professionalUuid) proWhere.uuid = professionalUuid;
+    // El oficio (workUuid) filtra por el OFICIO PRINCIPAL del profesional
+    // (workType), no por el oficio del servicio.
+    if (workUuid) proWhere.workType = { uuid: workUuid };
     if (verifiedOnly) proWhere.isVerified = true;
     if (bilingual) proWhere.isBilingual = true;
     if (handlesEmergencies) proWhere.handlesEmergencies = true;
@@ -333,6 +336,55 @@ export class ServicesService {
       nextPage: page + 1 > lastPage ? null : page + 1,
       lastPage,
     };
+  }
+
+  /**
+   * Servicios más populares: los que tienen más reservas (bookings). Rellena con
+   * servicios activos recientes si no hay suficientes con reservas. Solo activos.
+   */
+  async findPopular(limit = 8): Promise<Service[]> {
+    // 1. Conteo de reservas por servicio (más reservas primero).
+    const counts: { service_id: string }[] =
+      await this.serviceRepo.manager.query(
+        `SELECT service_id
+           FROM bookings
+          WHERE service_id IS NOT NULL AND "deletedAt" IS NULL
+          GROUP BY service_id
+          ORDER BY COUNT(*) DESC
+          LIMIT $1`,
+        [limit],
+      );
+    const rankedIds = counts.map((r) => Number(r.service_id));
+
+    // 2. Cargar esos servicios activos, preservando el orden por reservas.
+    let services: Service[] = [];
+    if (rankedIds.length > 0) {
+      const found = await this.serviceRepo.find({
+        where: { id: In(rankedIds), isActive: true },
+        relations: SERVICE_RELATIONS,
+      });
+      const byId = new Map(found.map((s) => [s.id, s]));
+      services = rankedIds
+        .map((id) => byId.get(id))
+        .filter((s): s is Service => !!s);
+    }
+
+    // 3. Rellenar con servicios activos recientes si faltan.
+    if (services.length < limit) {
+      const excludeIds = services.map((s) => s.id);
+      const fillers = await this.serviceRepo.find({
+        where: {
+          isActive: true,
+          ...(excludeIds.length ? { id: Not(In(excludeIds)) } : {}),
+        },
+        relations: SERVICE_RELATIONS,
+        order: { createdAt: 'DESC' },
+        take: limit - services.length,
+      });
+      services = [...services, ...fillers];
+    }
+
+    return services;
   }
 
   async findOne(uuid: string): Promise<Service> {

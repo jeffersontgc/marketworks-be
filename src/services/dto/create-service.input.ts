@@ -28,6 +28,11 @@ export class CreateServiceInput {
   @Field(() => String, { nullable: true })
   iconUrl?: string;
 
+  @IsOptional()
+  @IsString()
+  @Field(() => String, { nullable: true })
+  photo?: string;
+
   @IsNotEmpty()
   @IsString()
   @Field(() => String)

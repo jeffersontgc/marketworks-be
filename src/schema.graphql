@@ -127,6 +127,7 @@ type Service {
   title: String!
   description: String!
   iconUrl: String
+  photo: String
   priceType: String!
   basePrice: Float
   currency: String!
@@ -544,6 +545,7 @@ type Query {
   myDocuments: [UserDoc!]!
   myCoverages: [ProfessionalCoverage!]!
   myAddresses: [UserAddress!]!
+  topRatedProfessionals(limit: Int = 8): [User!]!
   users(page: Int! = 1, take: Int! = 20, search: String, workTypeUuid: String): UsersPaginated!
   user(uuid: String!): User!
   cities: [City!]!
@@ -551,8 +553,10 @@ type Query {
   municipalities(cityUuid: String!): [Municipality!]!
   municipality(uuid: String!): Municipality
   works(page: Int! = 1, take: Int! = 20, search: String): WorksPaginated!
+  popularWorks(limit: Int = 12): [Work!]!
   work(uuid: String!): Work!
   services(page: Int! = 1, take: Int! = 20, search: String, professionalUuid: String, workUuid: String, attributeFilters: [ServiceAttributeFilterInput!], numericFilters: [ServiceAttributeNumericFilterInput!], booleanFilters: [ServiceAttributeBooleanFilterInput!], verifiedOnly: Boolean, bilingual: Boolean, handlesEmergencies: Boolean, languages: [String!], cityUuid: String, municipalityUuid: String, minRating: Float, priceTypes: [String!], minPrice: Float, maxPrice: Float, onlyActive: Boolean): ServicesPaginated!
+  popularServices(limit: Int = 8): [Service!]!
   service(uuid: String!): Service!
   bookings(page: Int! = 1, take: Int! = 20, status: BookingStatus, clientUuid: String, professionalUuid: String): BookingsPaginated!
   booking(uuid: String!): Booking!
@@ -644,6 +648,8 @@ input RegisterInput {
   password: String!
   phone: String
   location: LocationInput!
+  cityUuid: String!
+  municipalityUuid: String!
   workTypeUuid: String
   languages: [String!]
   isBilingual: Boolean
@@ -764,6 +770,7 @@ input CreateServiceInput {
   title: String!
   description: String!
   iconUrl: String
+  photo: String
   priceType: String!
   basePrice: Float
   currency: String
@@ -794,6 +801,7 @@ input UpdateServiceInput {
   title: String
   description: String
   iconUrl: String
+  photo: String
   priceType: String
   basePrice: Float
   currency: String

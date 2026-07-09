@@ -5,7 +5,7 @@ import {
   BadRequestException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, ILike } from 'typeorm';
+import { Repository, ILike, In, Not } from 'typeorm';
 import * as bcrypt from 'bcrypt';
 import { v4 as uuidv4 } from 'uuid';
 import { EventEmitter2 } from '@nestjs/event-emitter';
@@ -18,7 +18,12 @@ import { UpdateMyProfileInput } from '../dto/update-my-profile.input';
 import { CreateUserDocInput } from '../dto/create-user-doc.input';
 import { FetchUsersArgs } from '../dto/fetch-users.args';
 import { SuccessResponse } from '../../utils/models/success';
-import { BanStatus, SubscriptionStatus, VerificationStatus } from '../../utils/enums';
+import {
+  BanStatus,
+  SubscriptionStatus,
+  UserRole,
+  VerificationStatus,
+} from '../../utils/enums';
 import { City } from '../../cities/entities/city.entity';
 import { Municipality } from '../../municipalities/entities/municipality.entity';
 import { Work } from '../../works/entities/work.entity';
@@ -266,6 +271,54 @@ export class UsersService {
    * Resumen de reputación del profesional (promedio y cantidad de reseñas),
    * calculado en vivo desde la tabla `reviews`.
    */
+  /**
+   * Profesionales mejor calificados: ordenados por calificación promedio y luego
+   * por cantidad de reseñas. Rellena con profesionales verificados si faltan.
+   */
+  async findTopRated(limit = 8): Promise<User[]> {
+    const relations = { city: true, workType: true, role: true } as const;
+
+    // 1. Ranking por reseñas (solo quienes tienen reseñas son profesionales).
+    const rows: { professional_id: string }[] = await this.userRepo.manager.query(
+      `SELECT professional_id
+         FROM reviews WHERE "deletedAt" IS NULL
+        GROUP BY professional_id
+        ORDER BY AVG(rating) DESC, COUNT(*) DESC
+        LIMIT $1`,
+      [limit],
+    );
+    const rankedIds = rows.map((r) => Number(r.professional_id));
+
+    let pros: User[] = [];
+    if (rankedIds.length > 0) {
+      const found = await this.userRepo.find({
+        where: { id: In(rankedIds) },
+        relations,
+      });
+      const byId = new Map(found.map((u) => [u.id, u]));
+      pros = rankedIds
+        .map((id) => byId.get(id))
+        .filter((u): u is User => !!u);
+    }
+
+    // 2. Rellenar con profesionales (verificados primero) si faltan.
+    if (pros.length < limit) {
+      const excludeIds = pros.map((p) => p.id);
+      const fillers = await this.userRepo.find({
+        where: {
+          role: { value: UserRole.PROFESSIONAL },
+          ...(excludeIds.length ? { id: Not(In(excludeIds)) } : {}),
+        },
+        relations,
+        order: { isVerified: 'DESC', createdAt: 'DESC' },
+        take: limit - pros.length,
+      });
+      pros = [...pros, ...fillers];
+    }
+
+    return pros;
+  }
+
   async getRatingSummary(
     userId: number,
   ): Promise<{ avgRating: number; reviewsCount: number }> {

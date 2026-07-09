@@ -175,6 +175,14 @@ export class UsersResolver {
     return (await this.usersService.getRatingSummary(user.id)).reviewsCount;
   }
 
+  @Query(() => [User], { name: 'topRatedProfessionals' })
+  findTopRated(
+    @Args('limit', { type: () => Int, nullable: true, defaultValue: 8 })
+    limit: number,
+  ) {
+    return this.usersService.findTopRated(limit);
+  }
+
   @Query(() => UsersPaginated, { name: 'users' })
   findAll(@Args() args: FetchUsersArgs) {
     return this.usersService.findAll(args);
