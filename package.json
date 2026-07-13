@@ -24,6 +24,9 @@
     "migrations:create": "yarn typeorm migration:create",
     "migrations:revert": "yarn typeorm migration:revert",
     "db:seed": "ts-node src/database/seeds/roles.seed.ts && ts-node src/database/seeds/geographic.seed.ts && ts-node src/database/seeds/works.seed.ts",
+    "db:seed:popular-professional": "ts-node src/database/seeds/popular-professional.seed.ts",
+    "db:seed:popular-clients": "ts-node src/database/seeds/popular-clients.seed.ts",
+    "db:seed:popular-bookings": "ts-node src/database/seeds/popular-bookings.seed.ts",
     "db:seed:work-attributes": "ts-node src/database/seeds/work-attributes.seed.ts",
     "db:seed:subscription": "ts-node src/database/seeds/subscription-test.seed.ts",
     "db:fix:attribute-labels": "ts-node src/database/seeds/fix-attribute-labels.ts"
