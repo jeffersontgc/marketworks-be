@@ -47,6 +47,8 @@ type UserNotificationSetting {
   allowMessages: Boolean!
   allowReviews: Boolean!
   allowServices: Boolean!
+  allowPromos: Boolean!
+  allowFollows: Boolean!
   createdAt: DateTime!
   updatedAt: DateTime!
 }
@@ -258,6 +260,8 @@ enum NotificationType {
   REVIEW
   SERVICE_NEW
   BOOKING
+  FOLLOW
+  PROMO
 }
 
 type SubscriptionInvoice {
@@ -317,6 +321,7 @@ type User {
   authProvider: String!
   pictureProfile: String
   city: City
+  followersCount: Int!
   municipality: Municipality
   latitude: Float
   longitude: Float
@@ -401,6 +406,15 @@ type ServicesPaginated {
   lastPage: Int
 }
 
+type NotificationsPaginated {
+  data: [Notification!]!
+  total: Int!
+  currentPage: Int
+  prevPage: Int
+  nextPage: Int
+  lastPage: Int
+}
+
 type BookingsPaginated {
   data: [Booking!]!
   total: Int!
@@ -447,15 +461,6 @@ type ConversationsPaginated {
 type AuthResponse {
   accessToken: String!
   user: User!
-}
-
-type NotificationsPaginated {
-  data: [Notification!]!
-  total: Int!
-  currentPage: Int
-  prevPage: Int
-  nextPage: Int
-  lastPage: Int
 }
 
 type SubscriptionsPaginated {
@@ -613,6 +618,41 @@ type ViewersPaginated {
   lastPage: Int
 }
 
+type FollowerRow {
+  uuid: String!
+  firstname: String!
+  lastname: String!
+  pictureProfile: String
+  cityName: String
+  followedAt: DateTime!
+}
+
+type FollowersPaginated {
+  data: [FollowerRow!]!
+  total: Int!
+  currentPage: Int
+  nextPage: Int
+}
+
+type FollowingRow {
+  uuid: String!
+  professionalUuid: String!
+  firstname: String!
+  lastname: String!
+  pictureProfile: String
+  isVerified: Boolean!
+  profession: String
+  cityName: String
+  followedAt: DateTime!
+}
+
+type FollowingPaginated {
+  data: [FollowingRow!]!
+  total: Int!
+  currentPage: Int
+  nextPage: Int
+}
+
 type Query {
   me: User!
   myDocuments: [UserDoc!]!
@@ -632,6 +672,7 @@ type Query {
   popularServices(limit: Int = 8): [Service!]!
   promoServices(page: Int = 1, take: Int = 10): ServicesPaginated!
   service(uuid: String!): Service!
+  notifications(page: Int! = 1, take: Int! = 20, userUuid: String!, isRead: Boolean): NotificationsPaginated!
   bookings(page: Int! = 1, take: Int! = 20, status: BookingStatus, clientUuid: String, professionalUuid: String): BookingsPaginated!
   booking(uuid: String!): Booking!
   upcomingBookings(professionalUuid: String!, take: Int = 10): [Booking!]!
@@ -640,7 +681,6 @@ type Query {
   reviews(professionalUuid: String!, take: Int = 20): [Review!]!
   conversations(page: Int! = 1, take: Int! = 20, userUuid: String): ConversationsPaginated!
   conversation(uuid: String!): Conversation!
-  notifications(page: Int! = 1, take: Int! = 20, userUuid: String!, isRead: Boolean): NotificationsPaginated!
   subscriptions(page: Int! = 1, take: Int! = 20, status: String): SubscriptionsPaginated!
   subscription(uuid: String!): Subscription!
   mySubscription: Subscription!
@@ -654,6 +694,9 @@ type Query {
   professionalMonthlyTrend(professionalUuid: String!): [AnalyticsProfessionalMonthly!]!
   professionalViewSummary(professionalUuid: String!): ProfessionalViewSummary!
   viewers(professionalUuid: String, serviceUuid: String, page: Int! = 1, take: Int! = 10): ViewersPaginated!
+  isFollowing(followerUuid: String!, professionalUuid: String!): Boolean!
+  followers(professionalUuid: String!, page: Int = 1, take: Int = 10): FollowersPaginated!
+  following(followerUuid: String!, page: Int = 1, take: Int = 10): FollowingPaginated!
 }
 
 input ServiceAttributeFilterInput {
@@ -682,6 +725,7 @@ type Mutation {
   refreshToken: AuthResponse!
   logout: SuccessResponse!
   updateMyProfile(input: UpdateMyProfileInput!): SuccessResponse!
+  registerPushToken(token: String!): SuccessResponse!
   createUserDoc(input: CreateUserDocInput!): SuccessResponse!
   removeUserDoc(uuid: String!): SuccessResponse!
   requestVerification: SuccessResponse!
@@ -700,6 +744,10 @@ type Mutation {
   createService(input: CreateServiceInput!): SuccessResponse!
   updateService(input: UpdateServiceInput!): SuccessResponse!
   removeService(uuid: String!): SuccessResponse!
+  sendTestPush(userUuid: String!): SuccessResponse!
+  createNotification(input: CreateNotificationInput!): SuccessResponse!
+  markNotificationAsRead(uuid: String!): SuccessResponse!
+  markAllNotificationsAsRead(userUuid: String!): SuccessResponse!
   createBooking(input: CreateBookingInput!): SuccessResponse!
   updateBooking(input: UpdateBookingInput!): SuccessResponse!
   removeBooking(uuid: String!): SuccessResponse!
@@ -711,14 +759,13 @@ type Mutation {
   sendMessage(input: CreateMessageInput!): SuccessResponse!
   markConversationAsRead(conversationUuid: String!, userUuid: String!): SuccessResponse!
   respondToOffer(messageUuid: String!, userUuid: String!, accept: Boolean!): SuccessResponse!
-  createNotification(input: CreateNotificationInput!): SuccessResponse!
-  markNotificationAsRead(uuid: String!): SuccessResponse!
-  markAllNotificationsAsRead(userUuid: String!): SuccessResponse!
   createSubscription(input: CreateSubscriptionInput!): SuccessResponse!
   updateSubscription(input: UpdateSubscriptionInput!): SuccessResponse!
   createCheckoutSession(input: CheckoutSessionInput!): StripeSessionResponse!
   createCustomerPortal: StripeSessionResponse!
   registerView(input: RegisterViewInput!): SuccessResponse!
+  followProfessional(followerUuid: String!, professionalUuid: String!): SuccessResponse!
+  unfollowProfessional(followerUuid: String!, professionalUuid: String!): SuccessResponse!
 }
 
 input RegisterInput {
@@ -900,6 +947,14 @@ input UpdateServiceInput {
   coverageUuids: [String!]
 }
 
+input CreateNotificationInput {
+  userUuid: String!
+  title: String!
+  message: String!
+  type: NotificationType!
+  redirectUuid: String
+}
+
 input CreateBookingInput {
   clientUuid: String!
   professionalUuid: String!
@@ -955,14 +1010,6 @@ input CreateMessageInput {
 input MessageFileInput {
   url: String!
   type: String!
-}
-
-input CreateNotificationInput {
-  userUuid: String!
-  title: String!
-  message: String!
-  type: NotificationType!
-  redirectUuid: String
 }
 
 input CreateSubscriptionInput {

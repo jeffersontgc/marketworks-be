@@ -508,6 +508,16 @@ export class UsersService {
   // Perfil del usuario autenticado
   // ──────────────────────────────────────────────────────────────────────────
 
+  /** Registra/actualiza el token de Expo Push del usuario (última sesión). */
+  async registerPushToken(
+    userUuid: string,
+    token: string,
+  ): Promise<SuccessResponse> {
+    const user = await this.findOne(userUuid);
+    await this.userRepo.update({ id: user.id }, { expoPushToken: token });
+    return { status: 'ok', uuid: user.uuid };
+  }
+
   /** El usuario autenticado edita su propio perfil. */
   async updateMyProfile(
     userUuid: string,

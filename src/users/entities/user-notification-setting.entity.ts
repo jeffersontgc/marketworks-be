@@ -38,6 +38,14 @@ export class UserNotificationSetting {
   @Field(() => Boolean)
   allowServices: boolean;
 
+  @Column({ name: 'allow_promos', type: 'boolean', default: true })
+  @Field(() => Boolean)
+  allowPromos: boolean;
+
+  @Column({ name: 'allow_follows', type: 'boolean', default: true })
+  @Field(() => Boolean)
+  allowFollows: boolean;
+
   @CreateDateColumn({ name: 'createdAt', type: 'timestamp' })
   @Field(() => Date)
   createdAt: Date;

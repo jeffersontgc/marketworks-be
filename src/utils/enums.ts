@@ -32,6 +32,8 @@ export enum NotificationType {
   REVIEW = 'REVIEW',
   SERVICE_NEW = 'SERVICE_NEW',
   BOOKING = 'BOOKING',
+  FOLLOW = 'FOLLOW',
+  PROMO = 'PROMO',
 }
 
 export enum ReportReason {

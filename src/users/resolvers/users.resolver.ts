@@ -47,6 +47,16 @@ export class UsersResolver {
     return this.usersService.updateMyProfile(user.uuid, input);
   }
 
+  /** Registra/actualiza el token de Expo Push del usuario autenticado. */
+  @Mutation(() => SuccessResponse)
+  @UseGuards(GqlAuthGuard)
+  registerPushToken(
+    @CurrentUser() user: ValidatedUser,
+    @Args('token', { type: () => String }) token: string,
+  ) {
+    return this.usersService.registerPushToken(user.uuid, token);
+  }
+
   @Mutation(() => SuccessResponse)
   @UseGuards(GqlAuthGuard)
   createUserDoc(

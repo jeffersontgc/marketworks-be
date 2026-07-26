@@ -8,6 +8,7 @@ import { User } from '../../users/entities/user.entity';
 import { CreateNotificationInput } from '../dto/create-notification.input';
 import { FetchNotificationsArgs } from '../dto/fetch-notifications.args';
 import { SuccessResponse } from '../../utils/models/success';
+import { PushService } from '../push/push.service';
 
 @Injectable()
 export class NotificationsService {
@@ -16,7 +17,31 @@ export class NotificationsService {
     private readonly notificationRepo: Repository<Notification>,
     @InjectRepository(User)
     private readonly userRepo: Repository<User>,
+    private readonly pushService: PushService,
   ) {}
+
+  /**
+   * Push REAL de prueba al dispositivo del usuario (vía Expo Push API), con
+   * imagen — idéntica a la de una promo. Requiere token push registrado.
+   */
+  async sendTestPush(userUuid: string): Promise<SuccessResponse> {
+    const user = await this.userRepo.findOne({ where: { uuid: userUuid } });
+    if (!user) throw new NotFoundException(`Usuario ${userUuid} no existe`);
+    if (!user.expoPushToken) {
+      return {
+        status: 'no_token',
+        message:
+          'No hay token push registrado. Instale el build nuevo y vuelva a iniciar sesión.',
+      };
+    }
+    await this.pushService.sendToTokens(
+      [user.expoPushToken],
+      'Juan Pérez lanzó una promoción 🔥',
+      'Instalación de aire acondicionado · de C$1,000 a C$700 (−30%) · válida hasta el 30 de julio',
+      { type: 'PROMO' },
+    );
+    return { status: 'ok' };
+  }
 
   async findAll(args: FetchNotificationsArgs) {
     const { page, take, userUuid, isRead } = args;

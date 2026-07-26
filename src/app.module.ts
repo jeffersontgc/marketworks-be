@@ -3,6 +3,8 @@ import { ConfigModule } from '@nestjs/config';
 import { GraphQLModule } from '@nestjs/graphql';
 import { ApolloDriver, ApolloDriverConfig } from '@nestjs/apollo';
 import { ThrottlerModule } from '@nestjs/throttler';
+import { BullModule } from '@nestjs/bullmq';
+import { ConfigService } from '@nestjs/config';
 import { join } from 'path';
 import * as Joi from 'joi';
 import { EventEmitterModule } from '@nestjs/event-emitter';
@@ -25,6 +27,7 @@ import { NotificationsModule } from './notifications/notifications.module';
 import { SubscriptionsModule } from './subscriptions/subscriptions.module';
 import { AnalyticsModule } from './analytics/analytics.module';
 import { ViewsModule } from './views/views.module';
+import { FollowsModule } from './follows/follows.module';
 import { AuthModule } from './auth/auth.module';
 import { CitiesModule } from './cities/cities.module';
 import { MunicipalitiesModule } from './municipalities/municipalities.module';
@@ -94,6 +97,17 @@ import { MetricsModule } from './metrics/metrics.module';
       },
     ]),
     DatabaseModule,
+    // Cola de trabajos (BullMQ sobre Redis) — fan-out de notificaciones por lotes
+    BullModule.forRootAsync({
+      inject: [ConfigService],
+      useFactory: (cfg: ConfigService) => ({
+        connection: {
+          host: cfg.get<string>('config.redis.host'),
+          port: cfg.get<number>('config.redis.port'),
+          password: cfg.get<string>('config.redis.password') || undefined,
+        },
+      }),
+    }),
     EventEmitterModule.forRoot({
       wildcard: true,
       delimiter: '.',
@@ -114,6 +128,7 @@ import { MetricsModule } from './metrics/metrics.module';
     SubscriptionsModule,
     AnalyticsModule,
     ViewsModule,
+    FollowsModule,
     FilesModule,
   ],
   controllers: [AppController],

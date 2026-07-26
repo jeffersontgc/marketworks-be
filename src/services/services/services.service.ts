@@ -12,6 +12,8 @@ import {
 import { v4 as uuidv4 } from 'uuid';
 import { GraphQLError } from 'graphql';
 import { EventEmitter2 } from '@nestjs/event-emitter';
+import { InjectQueue } from '@nestjs/bullmq';
+import { Queue } from 'bullmq';
 
 import { Service } from '../entities/service.entity';
 import { ServiceSchedule } from '../entities/service-schedule.entity';
@@ -53,6 +55,8 @@ export class ServicesService {
     @InjectRepository(WorkAttribute)
     private readonly workAttrRepo: Repository<WorkAttribute>,
     private readonly eventEmitter: EventEmitter2,
+    @InjectQueue('notifications')
+    private readonly notificationsQueue: Queue,
   ) {}
 
   /**
@@ -512,6 +516,52 @@ export class ServicesService {
     }
   }
 
+  /**
+   * Encola el fan-out de promoción a seguidores si corresponde. Idempotente:
+   * solo notifica si la promo está habilitada/vigente y aún no se notificó esa
+   * promo (promo_notified_at nulo o anterior al inicio de la nueva promo, para
+   * no reenviar cuando el pro apaga/enciende la misma promo). Devuelve true si
+   * se encoló.
+   */
+  private async maybeEnqueuePromoFanout(serviceId: number): Promise<boolean> {
+    const svc = await this.serviceRepo.findOne({ where: { id: serviceId } });
+    if (!svc || !svc.isActive || !svc.promoEnabled) return false;
+    if (svc.promoPrice == null || !svc.promoStartAt || !svc.promoEndAt)
+      return false;
+    const now = Date.now();
+    if (new Date(svc.promoEndAt).getTime() <= now) return false; // ya expiró
+    const startMs = new Date(svc.promoStartAt).getTime();
+    if (
+      svc.promoNotifiedAt &&
+      new Date(svc.promoNotifiedAt).getTime() >= startMs
+    ) {
+      return false; // esta promo ya fue notificada
+    }
+
+    await this.notificationsQueue.add(
+      'promo-followers',
+      { professionalId: svc.professionalId, serviceId: svc.id },
+      // jobId único por promo → dedupe también a nivel de cola.
+      { jobId: `promo-${svc.id}-${startMs}` },
+    );
+    await this.serviceRepo.update(
+      { id: svc.id },
+      { promoNotifiedAt: new Date() },
+    );
+    return true;
+  }
+
+  /** Encola el aviso de servicio nuevo a los seguidores del profesional. */
+  private async enqueueNewServiceFanout(serviceId: number): Promise<void> {
+    const svc = await this.serviceRepo.findOne({ where: { id: serviceId } });
+    if (!svc || !svc.isActive) return;
+    await this.notificationsQueue.add(
+      'new-service-followers',
+      { professionalId: svc.professionalId, serviceId: svc.id },
+      { jobId: `newsvc-${svc.id}` },
+    );
+  }
+
   async create(args: CreateServiceInput): Promise<SuccessResponse> {
     const {
       professionalUuid,
@@ -553,6 +603,12 @@ export class ServicesService {
       await this.replaceAttributeValues(saved.id, workId, attributes);
     }
     this.eventEmitter.emit('service.created', { uuid: saved.uuid });
+
+    // Fan-out a seguidores (async, por lotes en la cola). Si el servicio nace
+    // con promo, la notificación de promo tiene prioridad (evita duplicar).
+    const promoQueued = await this.maybeEnqueuePromoFanout(saved.id);
+    if (!promoQueued) await this.enqueueNewServiceFanout(saved.id);
+
     return { status: 'ok', uuid: saved.uuid };
   }
 
@@ -592,6 +648,10 @@ export class ServicesService {
       await this.replaceAttributeValues(service.id, workId, attributes);
     }
     this.eventEmitter.emit('service.updated', { uuid });
+
+    // Si con esta edición se activó una promo nueva, notifica a los seguidores.
+    await this.maybeEnqueuePromoFanout(service.id);
+
     return { status: 'ok', uuid };
   }
 

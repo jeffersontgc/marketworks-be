@@ -1,4 +1,4 @@
-import { ObjectType, Field, HideField, Float } from '@nestjs/graphql';
+import { ObjectType, Field, HideField, Float, Int } from '@nestjs/graphql';
 import { ApiProperty } from '@nestjs/swagger';
 import {
   Entity,
@@ -117,6 +117,16 @@ export class User {
   @JoinColumn({ name: 'city_id' })
   @Field(() => City, { nullable: true })
   city?: Relation<City>;
+
+  /** Contador desnormalizado de seguidores (solo aplica a profesionales). */
+  @Column({ name: 'followers_count', type: 'integer', default: 0 })
+  @Field(() => Int)
+  followersCount: number;
+
+  /** Token de Expo Push para notificaciones push (por dispositivo/última sesión). */
+  @Column({ name: 'expo_push_token', type: 'varchar', length: 255, nullable: true })
+  @HideField()
+  expoPushToken?: string | null;
 
   @Column({ name: 'municipality_id', type: 'bigint', nullable: true })
   @HideField()

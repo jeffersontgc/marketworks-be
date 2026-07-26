@@ -9,6 +9,7 @@ import { WorkAttribute } from '../works/entities/work-attribute.entity';
 import { ServicesService } from './services/services.service';
 import { ServicesResolver } from './resolvers/services.resolver';
 import { UsersModule } from '../users/users.module';
+import { NotificationsModule } from '../notifications/notifications.module';
 
 @Module({
   imports: [
@@ -21,6 +22,8 @@ import { UsersModule } from '../users/users.module';
       WorkAttribute,
     ]),
     UsersModule,
+    // Cola 'notifications' para el fan-out a seguidores (promos / servicio nuevo).
+    NotificationsModule,
   ],
   providers: [ServicesService, ServicesResolver],
   exports: [TypeOrmModule, ServicesService],

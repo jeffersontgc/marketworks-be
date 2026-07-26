@@ -10,6 +10,15 @@ import { SuccessResponse } from '../../utils/models/success';
 export class NotificationsResolver {
   constructor(private readonly notificationsService: NotificationsService) {}
 
+  /**
+   * Envía una push REAL de prueba al dispositivo del usuario (mismo pipeline
+   * que las promos, incluida la imagen). Para QA visual del push.
+   */
+  @Mutation(() => SuccessResponse)
+  sendTestPush(@Args('userUuid', { type: () => String }) userUuid: string) {
+    return this.notificationsService.sendTestPush(userUuid);
+  }
+
   @Query(() => NotificationsPaginated, { name: 'notifications' })
   findAll(@Args() args: FetchNotificationsArgs) {
     return this.notificationsService.findAll(args);
