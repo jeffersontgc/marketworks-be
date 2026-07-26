@@ -6,7 +6,7 @@ import * as mime from 'mime-types';
 import * as AWS from 'aws-sdk';
 import { S3 } from 'aws-sdk';
 import { UploadedFile } from '../dto/create-file.dto';
-import config from 'src/config';
+import config from '../../config';
 import { UploadedPdf } from '../dto/create-file-pdf.dto';
 import { Readable } from 'stream';
 import { execFile } from 'child_process';

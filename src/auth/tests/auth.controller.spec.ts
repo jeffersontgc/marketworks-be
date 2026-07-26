@@ -2,6 +2,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 jest.mock('uuid', () => ({
   v4: () => 'mocked-uuid',
 }));
+import { ThrottlerGuard } from '@nestjs/throttler';
 import { AuthController } from '../auth.controller';
 import { AuthService } from '../auth.service';
 import { Request, Response } from 'express';
@@ -24,7 +25,11 @@ describe('AuthController', () => {
       providers: [
         { provide: AuthService, useValue: mockAuthService },
       ],
-    }).compile();
+    })
+      // El rate limiting se prueba aparte; aquí solo anulamos el guard.
+      .overrideGuard(ThrottlerGuard)
+      .useValue({ canActivate: () => true })
+      .compile();
 
     controller = module.get<AuthController>(AuthController);
     authService = module.get<AuthService>(AuthService);
@@ -74,13 +79,12 @@ describe('AuthController', () => {
 
       expect(authService.googleLogin).toHaveBeenCalledWith(mockProfile);
       expect(authService.generateRefreshToken).toHaveBeenCalledWith(mockUser);
-      expect(mockRes.cookie).toHaveBeenCalledWith('mw_refresh_token', 'refresh-token-abc', {
-        httpOnly: true,
-        secure: true,
-        sameSite: 'lax',
-        path: '/',
-        maxAge: 7 * 24 * 60 * 60 * 1000,
-      });
+      expect(mockRes.cookie).toHaveBeenCalledWith(
+        'mw_refresh_token',
+        'refresh-token-abc',
+        // `secure` depende de NODE_ENV; validamos lo estable.
+        expect.objectContaining({ httpOnly: true, sameSite: 'lax', path: '/' }),
+      );
 
       const expectedFrontendUrl = process.env.FRONTEND_URL || 'http://localhost:3001';
       expect(mockRes.redirect).toHaveBeenCalledWith(

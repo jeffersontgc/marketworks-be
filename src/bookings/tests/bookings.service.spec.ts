@@ -177,7 +177,7 @@ describe('BookingsService', () => {
       });
       expect(mockBookingRepo.create).toHaveBeenCalledWith(
         expect.objectContaining({
-          scheduledDate: createInput.scheduledDate,
+          scheduledAt: createInput.scheduledDate,
           totalPrice: createInput.totalPrice,
           client,
           professional,
@@ -268,7 +268,12 @@ describe('BookingsService', () => {
 
     it('debe crear una reseña correctamente y emitir review.created', async () => {
       const booking = { id: 10, uuid: 'booking-uuid', review: null };
-      const client = { id: 1, uuid: 'client-uuid' };
+      const client = {
+        id: 1,
+        uuid: 'client-uuid',
+        firstname: 'María',
+        lastname: 'Navarro',
+      };
       const professional = { id: 2, uuid: 'pro-uuid' };
 
       mockBookingRepo.findOne.mockResolvedValue(booking);
@@ -288,8 +293,13 @@ describe('BookingsService', () => {
         }),
       );
       expect(mockReviewRepo.save).toHaveBeenCalled();
+      // Payload enriquecido: alimenta la notificación in-app + push al profesional.
       expect(mockEventEmitter.emit).toHaveBeenCalledWith('review.created', {
         professionalUuid: 'pro-uuid',
+        professionalId: 2,
+        clientName: 'María Navarro',
+        rating: 5,
+        bookingUuid: 'booking-uuid',
       });
       expect(result).toEqual({ status: 'ok', uuid: 'mocked-uuid-12345' });
     });

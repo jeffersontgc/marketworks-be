@@ -1,0 +1,158 @@
+import { Test, TestingModule } from '@nestjs/testing';
+import { getRepositoryToken } from '@nestjs/typeorm';
+
+jest.mock('uuid', () => ({
+  v4: () => 'mocked-uuid',
+}));
+
+import { NotificationsService } from '../services/notifications.service';
+import { Notification } from '../entities/notification.entity';
+import { User } from '../../users/entities/user.entity';
+import { PushService } from '../push/push.service';
+import { NotificationType } from '../../utils/enums';
+
+const mockNotificationRepo = {
+  create: jest.fn((dto) => ({ ...dto, id: 1 })),
+  save: jest.fn((n) => Promise.resolve({ ...n, uuid: n.uuid ?? 'notif-uuid' })),
+  query: jest.fn(),
+  findOne: jest.fn(),
+  findAndCount: jest.fn(),
+};
+
+const mockUserRepo = {
+  findOne: jest.fn(),
+  query: jest.fn(),
+};
+
+const mockPushService = {
+  sendToTokens: jest.fn(() => Promise.resolve()),
+};
+
+describe('NotificationsService.notifyUser (in-app + push)', () => {
+  let service: NotificationsService;
+
+  beforeEach(async () => {
+    jest.clearAllMocks();
+
+    const module: TestingModule = await Test.createTestingModule({
+      providers: [
+        NotificationsService,
+        { provide: getRepositoryToken(Notification), useValue: mockNotificationRepo },
+        { provide: getRepositoryToken(User), useValue: mockUserRepo },
+        { provide: PushService, useValue: mockPushService },
+      ],
+    }).compile();
+
+    service = module.get(NotificationsService);
+  });
+
+  it('guarda la notificación in-app y envía push cuando hay token', async () => {
+    mockUserRepo.query.mockResolvedValue([]); // sin fila de preferencias
+    mockUserRepo.findOne.mockResolvedValue({
+      id: 7,
+      expoPushToken: 'ExponentPushToken[abc]',
+    });
+
+    await service.notifyUser({
+      userId: 7,
+      type: NotificationType.BOOKING,
+      title: 'Reserva aceptada ✅',
+      description: 'desc',
+      redirectUuid: 'booking-uuid',
+    });
+
+    expect(mockNotificationRepo.save).toHaveBeenCalledTimes(1);
+    const saved = mockNotificationRepo.create.mock.calls[0][0];
+    expect(saved).toMatchObject({
+      userId: 7,
+      type: NotificationType.BOOKING,
+      title: 'Reserva aceptada ✅',
+      redirectUuid: 'booking-uuid',
+    });
+    expect(mockPushService.sendToTokens).toHaveBeenCalledWith(
+      ['ExponentPushToken[abc]'],
+      'Reserva aceptada ✅',
+      'desc',
+      { type: NotificationType.BOOKING, redirectUuid: 'booking-uuid' },
+    );
+  });
+
+  it('guarda in-app pero NO envía push si el usuario no tiene token', async () => {
+    mockUserRepo.findOne.mockResolvedValue({ id: 7, expoPushToken: null });
+
+    await service.notifyUser({
+      userId: 7,
+      type: NotificationType.MESSAGE,
+      title: 't',
+      description: 'd',
+    });
+
+    expect(mockNotificationRepo.save).toHaveBeenCalledTimes(1);
+    expect(mockPushService.sendToTokens).not.toHaveBeenCalled();
+  });
+
+  it('NO notifica si la preferencia está apagada', async () => {
+    mockUserRepo.query.mockResolvedValue([{ allow: false }]);
+
+    await service.notifyUser({
+      userId: 7,
+      type: NotificationType.MESSAGE,
+      title: 't',
+      description: 'd',
+      pref: 'allow_messages',
+    });
+
+    expect(mockNotificationRepo.save).not.toHaveBeenCalled();
+    expect(mockPushService.sendToTokens).not.toHaveBeenCalled();
+  });
+
+  it('notifica cuando NO existe fila de preferencias (default = permitido)', async () => {
+    mockUserRepo.query.mockResolvedValue([]); // sin fila
+    mockUserRepo.findOne.mockResolvedValue({ id: 7, expoPushToken: null });
+
+    await service.notifyUser({
+      userId: 7,
+      type: NotificationType.REVIEW,
+      title: 't',
+      description: 'd',
+      pref: 'allow_reviews',
+    });
+
+    expect(mockNotificationRepo.save).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('NotificationsService.sendTestPush', () => {
+  let service: NotificationsService;
+
+  beforeEach(async () => {
+    jest.clearAllMocks();
+    const module: TestingModule = await Test.createTestingModule({
+      providers: [
+        NotificationsService,
+        { provide: getRepositoryToken(Notification), useValue: mockNotificationRepo },
+        { provide: getRepositoryToken(User), useValue: mockUserRepo },
+        { provide: PushService, useValue: mockPushService },
+      ],
+    }).compile();
+    service = module.get(NotificationsService);
+  });
+
+  it('devuelve no_token si el usuario no registró token push', async () => {
+    mockUserRepo.findOne.mockResolvedValue({ id: 1, uuid: 'u', expoPushToken: null });
+    const res = await service.sendTestPush('u');
+    expect(res.status).toBe('no_token');
+    expect(mockPushService.sendToTokens).not.toHaveBeenCalled();
+  });
+
+  it('envía la push de prueba cuando hay token', async () => {
+    mockUserRepo.findOne.mockResolvedValue({
+      id: 1,
+      uuid: 'u',
+      expoPushToken: 'ExponentPushToken[xyz]',
+    });
+    const res = await service.sendTestPush('u');
+    expect(res.status).toBe('ok');
+    expect(mockPushService.sendToTokens).toHaveBeenCalledTimes(1);
+  });
+});

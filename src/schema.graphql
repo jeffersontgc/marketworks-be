@@ -727,6 +727,7 @@ type Mutation {
   refreshToken: AuthResponse!
   logout: SuccessResponse!
   updateMyProfile(input: UpdateMyProfileInput!): SuccessResponse!
+  resolveVerification(userUuid: String!, approve: Boolean!): SuccessResponse!
   updateMyNotificationSettings(input: UpdateNotificationSettingsInput!): SuccessResponse!
   registerPushToken(token: String!): SuccessResponse!
   createUserDoc(input: CreateUserDocInput!): SuccessResponse!

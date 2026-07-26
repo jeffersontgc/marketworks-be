@@ -243,7 +243,7 @@ describe('SubscriptionsService', () => {
 
       const result = await service.openCustomerPortal('user-123', 'http://localhost:3001');
 
-      expect(mockStripeService.createCustomerPortal).toHaveBeenCalledWith('cus_123', 'http://localhost:3001/subscription');
+      expect(mockStripeService.createCustomerPortal).toHaveBeenCalledWith('cus_123', 'http://localhost:3001/professional/subscription');
       expect(result).toEqual({ url: 'https://portal.stripe.com/123' });
     });
   });

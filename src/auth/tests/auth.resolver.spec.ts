@@ -4,6 +4,7 @@ jest.mock('uuid', () => ({
 }));
 import { AuthResolver } from '../auth.resolver';
 import { AuthService } from '../auth.service';
+import { GqlThrottlerGuard } from '../guards/gql-throttler.guard';
 import { RegisterInput } from '../dto/register.input';
 import { LoginInput } from '../dto/login.input';
 import { Response, Request } from 'express';
@@ -20,8 +21,10 @@ describe('AuthResolver', () => {
   };
 
   const mockAuthService = {
-    register: jest.fn(),
+    registerClient: jest.fn(),
+    registerProfessional: jest.fn(),
     login: jest.fn(),
+    logout: jest.fn(),
     refreshTokens: jest.fn(),
     generateRefreshToken: jest.fn(),
     usersService: {
@@ -37,29 +40,55 @@ describe('AuthResolver', () => {
         AuthResolver,
         { provide: AuthService, useValue: mockAuthService },
       ],
-    }).compile();
+    })
+      // El rate limiting se prueba aparte; aquí solo anulamos el guard.
+      .overrideGuard(GqlThrottlerGuard)
+      .useValue({ canActivate: () => true })
+      .compile();
 
     resolver = module.get<AuthResolver>(AuthResolver);
     authService = module.get<AuthService>(AuthService);
   });
 
-  describe('register', () => {
-    it('debe registrar y retornar la respuesta de autenticación con la cookie seteada', async () => {
-      const input: RegisterInput = {
-        firstname: 'John',
-        lastname: 'Doe',
-        email: 'john@example.com',
-        password: 'password123',
-      };
+  // Registro: ciudad + municipio + ubicación son obligatorios en el input.
+  const registerInput: RegisterInput = {
+    firstname: 'John',
+    lastname: 'Doe',
+    email: 'john@example.com',
+    password: 'password123',
+    cityUuid: 'city-uuid',
+    municipalityUuid: 'muni-uuid',
+    location: { latitude: 12.13, longitude: -86.25 },
+  } as RegisterInput;
+
+  describe('registerClient', () => {
+    it('debe registrar al cliente y setear la cookie de refresh', async () => {
       const mockRes = { cookie: jest.fn() } as unknown as Response;
 
-      mockAuthService.register.mockResolvedValue(mockAuthResponse);
+      mockAuthService.registerClient.mockResolvedValue(mockAuthResponse);
       mockAuthService.generateRefreshToken.mockReturnValue('refresh-token-abc');
 
-      const result = await resolver.register(input, { res: mockRes });
+      const result = await resolver.registerClient(registerInput, { res: mockRes });
 
-      expect(authService.register).toHaveBeenCalledWith(input);
+      expect(authService.registerClient).toHaveBeenCalledWith(registerInput);
       expect(authService.generateRefreshToken).toHaveBeenCalledWith(mockUser);
+      expect(mockRes.cookie).toHaveBeenCalledWith('mw_refresh_token', 'refresh-token-abc', expect.any(Object));
+      expect(result).toEqual(mockAuthResponse);
+    });
+  });
+
+  describe('registerProfessional', () => {
+    it('debe registrar al profesional y setear la cookie de refresh', async () => {
+      const mockRes = { cookie: jest.fn() } as unknown as Response;
+
+      mockAuthService.registerProfessional.mockResolvedValue(mockAuthResponse);
+      mockAuthService.generateRefreshToken.mockReturnValue('refresh-token-abc');
+
+      const result = await resolver.registerProfessional(registerInput, {
+        res: mockRes,
+      });
+
+      expect(authService.registerProfessional).toHaveBeenCalledWith(registerInput);
       expect(mockRes.cookie).toHaveBeenCalledWith('mw_refresh_token', 'refresh-token-abc', expect.any(Object));
       expect(result).toEqual(mockAuthResponse);
     });
@@ -115,13 +144,15 @@ describe('AuthResolver', () => {
   });
 
   describe('logout', () => {
-    it('debe limpiar la cookie de refresh token y retornar ok', async () => {
+    it('debe delegar en authService.logout y retornar su resultado', async () => {
       const mockRes = { clearCookie: jest.fn() } as unknown as Response;
+      const ok = { status: 'ok', message: 'Sesión cerrada correctamente' };
+      mockAuthService.logout.mockReturnValue(ok);
 
       const result = await resolver.logout({ res: mockRes });
 
-      expect(mockRes.clearCookie).toHaveBeenCalledWith('mw_refresh_token', { path: '/' });
-      expect(result).toEqual({ status: 'ok', message: 'Sesión cerrada correctamente' });
+      expect(authService.logout).toHaveBeenCalledWith(mockRes);
+      expect(result).toEqual(ok);
     });
   });
 

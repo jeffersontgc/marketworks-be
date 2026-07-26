@@ -49,6 +49,16 @@ export class UsersResolver {
     return this.usersService.updateMyProfile(user.uuid, input);
   }
 
+  /** Aprueba o rechaza la verificación de un profesional (flujo del admin). */
+  @Mutation(() => SuccessResponse)
+  @UseGuards(GqlAuthGuard)
+  resolveVerification(
+    @Args('userUuid', { type: () => String }) userUuid: string,
+    @Args('approve', { type: () => Boolean }) approve: boolean,
+  ) {
+    return this.usersService.resolveVerification(userUuid, approve);
+  }
+
   /** Preferencias de notificación del usuario autenticado. */
   @Query(() => UserNotificationSetting, { name: 'myNotificationSettings' })
   @UseGuards(GqlAuthGuard)

@@ -521,10 +521,27 @@ export class UsersService {
     if (city !== undefined) updateData.city = city;
     if (municipality !== undefined) updateData.municipality = municipality;
 
+    // Si el admin cambia isVerified desde el panel, sincroniza el estado de
+    // verificación y notifica al profesional (mismo evento que resolveVerification).
+    const verificationChanged =
+      rest.isVerified !== undefined && rest.isVerified !== user.isVerified;
+    if (verificationChanged) {
+      updateData.verificationStatus = rest.isVerified
+        ? VerificationStatus.VERIFIED
+        : VerificationStatus.REJECTED;
+    }
+
     await this.userRepo.save({
       ...user,
       ...updateData,
     });
+
+    if (verificationChanged) {
+      this.eventEmitter.emit('user.verification.resolved', {
+        userId: user.id,
+        approved: !!rest.isVerified,
+      });
+    }
 
     // Emitir evento de ban si el campo banType fue modificado
     if (rest.banType !== undefined) {
@@ -655,6 +672,30 @@ export class UsersService {
 
     user.verificationStatus = VerificationStatus.PENDING;
     await this.userRepo.save(user);
+    return { status: 'ok', uuid: userUuid };
+  }
+
+  /**
+   * El admin aprueba o rechaza la verificación del profesional. Emite el evento
+   * `user.verification.resolved` para notificarle (in-app + push).
+   */
+  async resolveVerification(
+    userUuid: string,
+    approve: boolean,
+  ): Promise<SuccessResponse> {
+    const user = await this.userRepo.findOne({ where: { uuid: userUuid } });
+    if (!user) throw new NotFoundException(`User ${userUuid} no encontrado`);
+
+    user.isVerified = approve;
+    user.verificationStatus = approve
+      ? VerificationStatus.VERIFIED
+      : VerificationStatus.REJECTED;
+    await this.userRepo.save(user);
+
+    this.eventEmitter.emit('user.verification.resolved', {
+      userId: user.id,
+      approved: approve,
+    });
     return { status: 'ok', uuid: userUuid };
   }
 

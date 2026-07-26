@@ -5,17 +5,19 @@ import { Notification } from './entities/notification.entity';
 import { Booking } from '../bookings/entities/booking.entity';
 import { User } from '../users/entities/user.entity';
 import { Service } from '../services/entities/service.entity';
+import { Subscription } from '../subscriptions/entities/subscription.entity';
 import { NotificationsService } from './services/notifications.service';
 import { NotificationsResolver } from './resolvers/notifications.resolver';
 import { BookingStatusListener } from './listeners/booking-status.listener';
 import { SubscriptionListener } from './listeners/subscription.listener';
+import { VerificationListener } from './listeners/verification.listener';
 import { PushService } from './push/push.service';
 import { FollowersFanoutProcessor } from './processors/followers-fanout.processor';
 import { UsersModule } from '../users/users.module';
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([Notification, Booking, User, Service]),
+    TypeOrmModule.forFeature([Notification, Booking, User, Service, Subscription]),
     // Cola de fan-out de notificaciones (BullMQ sobre Redis).
     BullModule.registerQueue({
       name: 'notifications',
@@ -33,6 +35,7 @@ import { UsersModule } from '../users/users.module';
     NotificationsResolver,
     BookingStatusListener,
     SubscriptionListener,
+    VerificationListener,
     PushService,
     FollowersFanoutProcessor,
   ],

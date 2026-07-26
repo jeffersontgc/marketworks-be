@@ -8,9 +8,14 @@ import { Notification } from '../entities/notification.entity';
 import { User } from '../../users/entities/user.entity';
 import { Service } from '../../services/entities/service.entity';
 import { Booking } from '../../bookings/entities/booking.entity';
+import { Subscription } from '../../subscriptions/entities/subscription.entity';
 import { PushService } from '../push/push.service';
 import { NotificationsService } from '../services/notifications.service';
-import { BookingStatus, NotificationType } from '../../utils/enums';
+import {
+  BookingStatus,
+  NotificationType,
+  SubscriptionStatus,
+} from '../../utils/enums';
 
 interface FanoutJob {
   professionalId: number | string;
@@ -21,6 +26,12 @@ interface BookingJob {
   bookingUuid: string;
   /** Para booking-reminder: fecha agendada al programar (detecta reprogramación). */
   expectedAtMs?: number;
+}
+
+interface SubscriptionJob {
+  subscriptionUuid: string;
+  /** Fin de período al agendar (detecta renovaciones/cambios de ciclo). */
+  expectedEndMs: number;
 }
 
 const DB_BATCH = 500;
@@ -44,6 +55,8 @@ export class FollowersFanoutProcessor extends WorkerHost {
     private readonly serviceRepo: Repository<Service>,
     @InjectRepository(Booking)
     private readonly bookingRepo: Repository<Booking>,
+    @InjectRepository(Subscription)
+    private readonly subscriptionRepo: Repository<Subscription>,
     private readonly pushService: PushService,
     private readonly notificationsService: NotificationsService,
   ) {
@@ -76,9 +89,43 @@ export class FollowersFanoutProcessor extends WorkerHost {
         return this.bookingReminder(job.data as BookingJob);
       case 'review-reminder':
         return this.reviewReminder(job.data as BookingJob);
+      case 'subscription-renewal-reminder':
+        return this.renewalReminder(job.data as unknown as SubscriptionJob);
       default:
         this.logger.warn(`Job desconocido: ${job.name}`);
     }
+  }
+
+  /** Recordatorio: el plan Pro se renueva/vence pronto (si sigue vigente). */
+  private async renewalReminder(data: SubscriptionJob): Promise<void> {
+    const sub = await this.subscriptionRepo.findOne({
+      where: { uuid: data.subscriptionUuid },
+    });
+    if (!sub?.currentPeriodEnd) return;
+    // Sigue vigente y en el mismo ciclo que se agendó (si renovó antes, se omite).
+    const active =
+      sub.status === SubscriptionStatus.ACTIVE ||
+      sub.status === SubscriptionStatus.TRIALING;
+    if (!active) return;
+    const endMs = new Date(sub.currentPeriodEnd).getTime();
+    if (Math.abs(endMs - data.expectedEndMs) > 60_000) return;
+
+    const when = new Date(sub.currentPeriodEnd).toLocaleDateString('es-NI', {
+      timeZone: NI_TZ,
+      day: 'numeric',
+      month: 'long',
+    });
+
+    await this.notificationsService.notifyUser({
+      userId: Number(sub.userId),
+      type: NotificationType.SYSTEM,
+      title: sub.cancelAtPeriodEnd
+        ? `Su plan Pro vence el ${when} ⏳`
+        : `Su plan Pro se renueva el ${when} 🔄`,
+      description: sub.cancelAtPeriodEnd
+        ? 'La renovación está desactivada: reactívela para no perder sus beneficios (aparecer primero, estadísticas y quién lo visita).'
+        : 'Verifique su método de pago para que la renovación se procese sin problemas.',
+    });
   }
 
   private loadBooking(uuid: string): Promise<Booking | null> {
