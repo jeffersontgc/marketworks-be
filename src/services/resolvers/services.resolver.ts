@@ -1,4 +1,13 @@
-import { Resolver, Query, Mutation, Args, Int } from '@nestjs/graphql';
+import {
+  Resolver,
+  Query,
+  Mutation,
+  Args,
+  Int,
+  Float,
+  ResolveField,
+  Parent,
+} from '@nestjs/graphql';
 import { Service } from '../entities/service.entity';
 import { ServicesService } from '../services/services.service';
 import { ServicesPaginated } from '../models/services';
@@ -24,6 +33,16 @@ export class ServicesResolver {
     return this.servicesService.findPopular(limit);
   }
 
+  @Query(() => ServicesPaginated, { name: 'promoServices' })
+  findPromos(
+    @Args('page', { type: () => Int, nullable: true, defaultValue: 1 })
+    page: number,
+    @Args('take', { type: () => Int, nullable: true, defaultValue: 10 })
+    take: number,
+  ) {
+    return this.servicesService.findPromos(page, take);
+  }
+
   @Query(() => Service, { name: 'service' })
   findOne(@Args('uuid', { type: () => String }) uuid: string) {
     return this.servicesService.findOne(uuid);
@@ -42,5 +61,28 @@ export class ServicesResolver {
   @Mutation(() => SuccessResponse)
   removeService(@Args('uuid', { type: () => String }) uuid: string) {
     return this.servicesService.remove(uuid);
+  }
+
+  // ─── Promoción calculada con hora del SERVIDOR (no confiar en el cliente) ────
+  /** ¿La promo está vigente ahora? Habilitada y dentro de [inicio, fin). */
+  @ResolveField(() => Boolean, { name: 'promoActive' })
+  promoActive(@Parent() s: Service): boolean {
+    if (!s.promoEnabled || s.promoPrice == null) return false;
+    if (!s.promoStartAt || !s.promoEndAt) return false;
+    const now = Date.now();
+    return (
+      now >= new Date(s.promoStartAt).getTime() &&
+      now < new Date(s.promoEndAt).getTime()
+    );
+  }
+
+  /** Precio vigente: promocional si la promo está activa, si no el base. */
+  @ResolveField(() => Float, { name: 'effectivePrice', nullable: true })
+  effectivePrice(@Parent() s: Service): number | null {
+    return this.promoActive(s)
+      ? Number(s.promoPrice)
+      : s.basePrice != null
+        ? Number(s.basePrice)
+        : null;
   }
 }

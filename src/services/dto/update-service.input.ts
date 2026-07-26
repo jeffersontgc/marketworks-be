@@ -2,6 +2,7 @@ import { InputType, Field, Float } from '@nestjs/graphql';
 import {
   IsArray,
   IsBoolean,
+  IsDate,
   IsOptional,
   IsString,
   IsUUID,
@@ -50,6 +51,28 @@ export class UpdateServiceInput {
   @IsString()
   @Field(() => String, { nullable: true })
   currency?: string;
+
+  // ─── Promoción ─────────────────────────────────────────────────────────────
+  @IsOptional()
+  @IsBoolean()
+  @Field(() => Boolean, { nullable: true })
+  promoEnabled?: boolean;
+
+  @IsOptional()
+  @Field(() => Float, { nullable: true })
+  promoPrice?: number;
+
+  @IsOptional()
+  @IsDate()
+  @Type(() => Date)
+  @Field(() => Date, { nullable: true })
+  promoStartAt?: Date;
+
+  @IsOptional()
+  @IsDate()
+  @Type(() => Date)
+  @Field(() => Date, { nullable: true })
+  promoEndAt?: Date;
 
   @IsOptional()
   @IsBoolean()

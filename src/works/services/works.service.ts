@@ -38,9 +38,9 @@ export class WorksService {
     let works: Work[] = [];
     if (rankedIds.length > 0) {
       const found = await this.workRepo.find({ where: { id: In(rankedIds) } });
-      const byId = new Map(found.map((w) => [w.id, w]));
+      const byId = new Map(found.map((w) => [String(w.id), w]));
       works = rankedIds
-        .map((id) => byId.get(id))
+        .map((id) => byId.get(String(id)))
         .filter((w): w is Work => !!w);
     }
 

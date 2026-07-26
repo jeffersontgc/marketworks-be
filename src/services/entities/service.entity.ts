@@ -67,6 +67,23 @@ export class Service {
   @Field(() => String)
   currency: string;
 
+  // ─── Promoción (precio temporal) ───────────────────────────────────────────
+  @Column({ name: 'promo_enabled', type: 'boolean', default: false })
+  @Field(() => Boolean)
+  promoEnabled: boolean;
+
+  @Column({ name: 'promo_price', type: 'decimal', precision: 10, scale: 2, nullable: true })
+  @Field(() => Float, { nullable: true })
+  promoPrice?: number;
+
+  @Column({ name: 'promo_start_at', type: 'timestamp', nullable: true })
+  @Field(() => Date, { nullable: true })
+  promoStartAt?: Date;
+
+  @Column({ name: 'promo_end_at', type: 'timestamp', nullable: true })
+  @Field(() => Date, { nullable: true })
+  promoEndAt?: Date;
+
   @Column({ name: 'is_active', type: 'boolean', default: true })
   @Field(() => Boolean)
   isActive: boolean;

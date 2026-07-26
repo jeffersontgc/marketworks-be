@@ -131,6 +131,10 @@ type Service {
   priceType: String!
   basePrice: Float
   currency: String!
+  promoEnabled: Boolean!
+  promoPrice: Float
+  promoStartAt: DateTime
+  promoEndAt: DateTime
   isActive: Boolean!
   createdAt: DateTime!
   updatedAt: DateTime!
@@ -139,6 +143,8 @@ type Service {
   schedules: [ServiceSchedule]!
   attributeValues: [ServiceAttributeValue]!
   coverages: [ProfessionalCoverage]!
+  promoActive: Boolean!
+  effectivePrice: Float
 }
 
 type MessageFile {
@@ -336,6 +342,7 @@ type User {
   unreadMessages: Int!
   rating: Float!
   reviewsCount: Int!
+  hasActivePromo: Boolean!
 }
 
 enum VerificationStatus {
@@ -401,6 +408,31 @@ type BookingsPaginated {
   prevPage: Int
   nextPage: Int
   lastPage: Int
+}
+
+type ProfessionalDashboardStats {
+  acceptanceRate: Int!
+  pendingReplyCount: Int!
+}
+
+type RatingBucket {
+  stars: Int!
+  count: Int!
+}
+
+type ServicePerformance {
+  serviceUuid: String
+  title: String!
+  bookingsCount: Int!
+  revenueNio: Float!
+}
+
+type ProfessionalAdvancedStats {
+  ratingDistribution: [RatingBucket!]!
+  totalClientsCount: Int!
+  repeatClientsCount: Int!
+  repeatClientRate: Int!
+  serviceBreakdown: [ServicePerformance!]!
 }
 
 type ConversationsPaginated {
@@ -559,9 +591,13 @@ type Query {
   work(uuid: String!): Work!
   services(page: Int! = 1, take: Int! = 20, search: String, professionalUuid: String, workUuid: String, attributeFilters: [ServiceAttributeFilterInput!], numericFilters: [ServiceAttributeNumericFilterInput!], booleanFilters: [ServiceAttributeBooleanFilterInput!], verifiedOnly: Boolean, bilingual: Boolean, handlesEmergencies: Boolean, languages: [String!], cityUuid: String, municipalityUuid: String, minRating: Float, priceTypes: [String!], minPrice: Float, maxPrice: Float, onlyActive: Boolean): ServicesPaginated!
   popularServices(limit: Int = 8): [Service!]!
+  promoServices(page: Int = 1, take: Int = 10): ServicesPaginated!
   service(uuid: String!): Service!
   bookings(page: Int! = 1, take: Int! = 20, status: BookingStatus, clientUuid: String, professionalUuid: String): BookingsPaginated!
   booking(uuid: String!): Booking!
+  upcomingBookings(professionalUuid: String!, take: Int = 10): [Booking!]!
+  professionalDashboardStats(professionalUuid: String!): ProfessionalDashboardStats!
+  professionalAdvancedStats(professionalUuid: String!): ProfessionalAdvancedStats!
   reviews(professionalUuid: String!, take: Int = 20): [Review!]!
   conversations(page: Int! = 1, take: Int! = 20, userUuid: String): ConversationsPaginated!
   conversation(uuid: String!): Conversation!
@@ -776,6 +812,10 @@ input CreateServiceInput {
   priceType: String!
   basePrice: Float
   currency: String
+  promoEnabled: Boolean
+  promoPrice: Float
+  promoStartAt: DateTime
+  promoEndAt: DateTime
   professionalUuid: String!
   workUuid: String
   attributes: [ServiceAttributeValueInput!]
@@ -807,6 +847,10 @@ input UpdateServiceInput {
   priceType: String
   basePrice: Float
   currency: String
+  promoEnabled: Boolean
+  promoPrice: Float
+  promoStartAt: DateTime
+  promoEndAt: DateTime
   isActive: Boolean
   workUuid: String
   schedules: [ServiceScheduleInput!]

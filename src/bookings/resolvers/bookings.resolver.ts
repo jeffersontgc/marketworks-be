@@ -3,6 +3,8 @@ import { Booking } from '../entities/booking.entity';
 import { Review } from '../entities/review.entity';
 import { BookingsService } from '../services/bookings.service';
 import { BookingsPaginated } from '../models/bookings';
+import { ProfessionalDashboardStats } from '../models/professional-dashboard-stats';
+import { ProfessionalAdvancedStats } from '../models/professional-advanced-stats';
 import { CreateBookingInput } from '../dto/create-booking.input';
 import { UpdateBookingInput } from '../dto/update-booking.input';
 import { FetchBookingsArgs } from '../dto/fetch-bookings.args';
@@ -22,6 +24,32 @@ export class BookingsResolver {
   @Query(() => Booking, { name: 'booking' })
   findOne(@Args('uuid', { type: () => String }) uuid: string) {
     return this.bookingsService.findOne(uuid);
+  }
+
+  /** Agenda del profesional: próximas reservas activas (server-side). */
+  @Query(() => [Booking], { name: 'upcomingBookings' })
+  upcomingBookings(
+    @Args('professionalUuid', { type: () => String }) professionalUuid: string,
+    @Args('take', { type: () => Int, nullable: true, defaultValue: 10 })
+    take: number,
+  ) {
+    return this.bookingsService.findUpcoming(professionalUuid, take);
+  }
+
+  /** Métricas agregadas del dashboard del profesional (server-side). */
+  @Query(() => ProfessionalDashboardStats, { name: 'professionalDashboardStats' })
+  professionalDashboardStats(
+    @Args('professionalUuid', { type: () => String }) professionalUuid: string,
+  ) {
+    return this.bookingsService.getDashboardStats(professionalUuid);
+  }
+
+  /** Estadísticas avanzadas (Pro): calificaciones, recurrencia, por servicio. */
+  @Query(() => ProfessionalAdvancedStats, { name: 'professionalAdvancedStats' })
+  professionalAdvancedStats(
+    @Args('professionalUuid', { type: () => String }) professionalUuid: string,
+  ) {
+    return this.bookingsService.getAdvancedStats(professionalUuid);
   }
 
   /** Reseñas públicas recibidas por un profesional. */

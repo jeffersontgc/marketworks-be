@@ -295,9 +295,9 @@ export class UsersService {
         where: { id: In(rankedIds) },
         relations,
       });
-      const byId = new Map(found.map((u) => [u.id, u]));
+      const byId = new Map(found.map((u) => [String(u.id), u]));
       pros = rankedIds
-        .map((id) => byId.get(id))
+        .map((id) => byId.get(String(id)))
         .filter((u): u is User => !!u);
     }
 
@@ -317,6 +317,21 @@ export class UsersService {
     }
 
     return pros;
+  }
+
+  /** ¿El profesional tiene al menos un servicio con promoción vigente (hora del servidor)? */
+  async hasActivePromo(userId: number): Promise<boolean> {
+    const rows: unknown[] = await this.userRepo.manager.query(
+      `SELECT 1 FROM services
+        WHERE professional_id = $1
+          AND is_active = true AND "deletedAt" IS NULL
+          AND promo_enabled = true AND promo_price IS NOT NULL
+          AND promo_start_at IS NOT NULL AND promo_end_at IS NOT NULL
+          AND now() >= promo_start_at AND now() < promo_end_at
+        LIMIT 1`,
+      [userId],
+    );
+    return rows.length > 0;
   }
 
   async getRatingSummary(

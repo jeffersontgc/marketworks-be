@@ -2,14 +2,15 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import {
   Repository,
-  ILike,
   In,
   Not,
   Between,
   MoreThanOrEqual,
   LessThanOrEqual,
+  Raw,
 } from 'typeorm';
 import { v4 as uuidv4 } from 'uuid';
+import { GraphQLError } from 'graphql';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 
 import { Service } from '../entities/service.entity';
@@ -275,7 +276,17 @@ export class ServicesService {
     });
 
     const where: any = {};
-    if (search) where.title = ILike(`%${search}%`);
+    if (search) {
+      // Búsqueda por título ignorando diferencias de espaciado: se normaliza
+      // (btrim + colapsar espacios repetidos) TANTO la columna como el término
+      // dentro del ILIKE, para que "aire   acond" o "aire acond " igual
+      // encuentren "aire acondicionado".
+      where.title = Raw(
+        (col) =>
+          `regexp_replace(${col}, '\\s+', ' ', 'g') ILIKE ('%' || regexp_replace(btrim(:search), '\\s+', ' ', 'g') || '%')`,
+        { search },
+      );
+    }
     if (onlyActive) where.isActive = true;
 
     // Filtros del profesional por igualdad / relación.
@@ -319,41 +330,89 @@ export class ServicesService {
       where.professionalId = In(profIds);
     }
 
-    // Ranking: los profesionales Pro (suscripción activa) aparecen PRIMERO,
-    // luego por fecha. Se rankean IDs (patrón ids-first) para evitar el pitfall
-    // de DISTINCT + join + paginación de TypeORM; luego se hidratan con orden.
-    const total = await this.serviceRepo.count({ where });
+    const [rows, total] = await this.serviceRepo.findAndCount({
+      where,
+      relations: SERVICE_RELATIONS,
+      skip,
+      take,
+      order: { createdAt: 'DESC' },
+    });
 
-    const ranked = await this.serviceRepo
-      .createQueryBuilder('service')
-      .setFindOptions({ where })
-      .leftJoin(
-        'subscriptions',
-        'sub',
-        `sub.user_id = service.professional_id
-           AND sub.status IN (:...activeStatuses)
-           AND sub."deletedAt" IS NULL`,
-        { activeStatuses: ['active', 'trialing'] },
-      )
-      .select('service.id', 'id')
-      .addSelect('CASE WHEN sub.id IS NOT NULL THEN 0 ELSE 1 END', 'pro_rank')
-      .orderBy('pro_rank', 'ASC')
-      .addOrderBy('service.createdAt', 'DESC')
-      .offset(skip)
-      .limit(take)
-      .getRawMany<{ id: string }>();
+    // "Aparece primero": los profesionales Pro (suscripción activa) suben al
+    // inicio de la página (orden estable → dentro de cada grupo, sigue por fecha).
+    const proIds = new Set<number>();
+    if (rows.length > 0) {
+      const ids = [...new Set(rows.map((r) => r.professionalId))];
+      const subs: { user_id: string }[] = await this.serviceRepo.manager.query(
+        `SELECT DISTINCT user_id FROM subscriptions
+          WHERE user_id = ANY($1::bigint[])
+            AND status IN ('active','trialing') AND "deletedAt" IS NULL`,
+        [ids],
+      );
+      subs.forEach((s) => proIds.add(Number(s.user_id)));
+    }
+    const data = [...rows].sort(
+      (a, b) =>
+        (proIds.has(a.professionalId) ? 0 : 1) -
+        (proIds.has(b.professionalId) ? 0 : 1),
+    );
 
-    const rankedIds = ranked.map((r) => Number(r.id));
-    const found = rankedIds.length
-      ? await this.serviceRepo.find({
-          where: { id: In(rankedIds) },
-          relations: SERVICE_RELATIONS,
-        })
-      : [];
-    const byId = new Map(found.map((s) => [s.id, s]));
-    const data = rankedIds
-      .map((id) => byId.get(id))
-      .filter((s): s is Service => !!s);
+    const lastPage = Math.ceil(total / take);
+    return {
+      data,
+      total,
+      currentPage: page,
+      prevPage: page - 1 < 1 ? null : page - 1,
+      nextPage: page + 1 > lastPage ? null : page + 1,
+      lastPage,
+    };
+  }
+
+  /**
+   * Servicios con promoción VIGENTE (hora del servidor), paginados. Orden:
+   * profesionales Pro (suscripción activa) primero, luego mayor descuento, luego
+   * más recientes.
+   */
+  async findPromos(page = 1, take = 10) {
+    const skip = (page - 1) * take;
+    // Condición de promo vigente (reutilizada por conteo y ranking).
+    const WHERE = `s.is_active = true AND s."deletedAt" IS NULL
+      AND s.promo_enabled = true AND s.promo_price IS NOT NULL
+      AND s.promo_start_at IS NOT NULL AND s.promo_end_at IS NOT NULL
+      AND now() >= s.promo_start_at AND now() < s.promo_end_at`;
+
+    const countRows: { c: number }[] = await this.serviceRepo.manager.query(
+      `SELECT COUNT(*)::int AS c FROM services s WHERE ${WHERE}`,
+    );
+    const total = countRows[0]?.c ?? 0;
+
+    const rows: { id: string }[] = await this.serviceRepo.manager.query(
+      `SELECT s.id
+         FROM services s
+         LEFT JOIN subscriptions sub
+                ON sub.user_id = s.professional_id
+               AND sub.status IN ('active','trialing')
+               AND sub."deletedAt" IS NULL
+        WHERE ${WHERE}
+        ORDER BY (CASE WHEN sub.id IS NOT NULL THEN 0 ELSE 1 END) ASC,
+                 ((s.base_price - s.promo_price) / NULLIF(s.base_price, 0)) DESC,
+                 s."createdAt" DESC
+        LIMIT $1 OFFSET $2`,
+      [take, skip],
+    );
+    const ids = rows.map((r) => Number(r.id));
+    let data: Service[] = [];
+    if (ids.length > 0) {
+      const found = await this.serviceRepo.find({
+        where: { id: In(ids) },
+        relations: SERVICE_RELATIONS,
+      });
+      // `id` es bigint → puede venir como string; mapeamos por String() en ambos.
+      const byId = new Map(found.map((s) => [String(s.id), s]));
+      data = ids
+        .map((id) => byId.get(String(id)))
+        .filter((s): s is Service => !!s);
+    }
 
     const lastPage = Math.ceil(total / take);
     return {
@@ -391,9 +450,9 @@ export class ServicesService {
         where: { id: In(rankedIds), isActive: true },
         relations: SERVICE_RELATIONS,
       });
-      const byId = new Map(found.map((s) => [s.id, s]));
+      const byId = new Map(found.map((s) => [String(s.id), s]));
       services = rankedIds
-        .map((id) => byId.get(id))
+        .map((id) => byId.get(String(id)))
         .filter((s): s is Service => !!s);
     }
 
@@ -431,6 +490,28 @@ export class ServicesService {
     return work.id;
   }
 
+  /** Valida la promoción si está habilitada (precio < base, fin > inicio). */
+  private validatePromo(p: {
+    promoEnabled?: boolean | null;
+    promoPrice?: number | null;
+    promoStartAt?: Date | null;
+    promoEndAt?: Date | null;
+    basePrice?: number | null;
+  }): void {
+    if (!p.promoEnabled) return;
+    const bad = (m: string) =>
+      new GraphQLError(m, { extensions: { code: 'BAD_USER_INPUT' } });
+    if (p.promoPrice == null || p.promoStartAt == null || p.promoEndAt == null) {
+      throw bad('La promoción requiere precio, fecha de inicio y fecha de fin.');
+    }
+    if (p.basePrice != null && Number(p.promoPrice) >= Number(p.basePrice)) {
+      throw bad('El precio promocional debe ser menor al precio original.');
+    }
+    if (new Date(p.promoEndAt).getTime() <= new Date(p.promoStartAt).getTime()) {
+      throw bad('La fecha de fin de la promoción debe ser posterior a la de inicio.');
+    }
+  }
+
   async create(args: CreateServiceInput): Promise<SuccessResponse> {
     const {
       professionalUuid,
@@ -449,6 +530,8 @@ export class ServicesService {
         `Profesional con uuid ${professionalUuid} no existe`,
       );
     }
+
+    this.validatePromo(rest);
 
     const workId = await this.resolveWorkId(workUuid);
 
@@ -477,6 +560,14 @@ export class ServicesService {
     const { uuid, schedules, coverageUuids, workUuid, attributes, ...rest } =
       args;
     const service = await this.findOne(uuid);
+
+    this.validatePromo({
+      promoEnabled: rest.promoEnabled ?? service.promoEnabled,
+      promoPrice: rest.promoPrice ?? service.promoPrice,
+      promoStartAt: rest.promoStartAt ?? service.promoStartAt,
+      promoEndAt: rest.promoEndAt ?? service.promoEndAt,
+      basePrice: rest.basePrice ?? service.basePrice,
+    });
 
     const workId =
       workUuid !== undefined

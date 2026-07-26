@@ -184,6 +184,12 @@ export class UsersResolver {
     return (await ctx.loaders.ratingSummary.load(user.id)).reviewsCount;
   }
 
+  // ¿El profesional tiene algún servicio con promoción vigente?
+  @ResolveField(() => Boolean, { name: 'hasActivePromo' })
+  hasActivePromo(@Parent() user: User) {
+    return this.usersService.hasActivePromo(user.id);
+  }
+
   @Query(() => [User], { name: 'topRatedProfessionals' })
   findTopRated(
     @Args('limit', { type: () => Int, nullable: true, defaultValue: 8 })
