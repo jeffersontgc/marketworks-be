@@ -90,6 +90,12 @@ export enum DayOfWeek {
   SUNDAY = 'SUNDAY',
 }
 
+/** Qué se visualizó: el perfil de un profesional o el detalle de un servicio. */
+export enum ViewType {
+  PROFILE = 'PROFILE',
+  SERVICE = 'SERVICE',
+}
+
 // Registrar los enums en el motor GraphQL
 registerEnumType(BanStatus, { name: 'BanStatus' });
 registerEnumType(BookingStatus, { name: 'BookingStatus' });
@@ -103,3 +109,4 @@ registerEnumType(UserRole, { name: 'UserRole' });
 registerEnumType(VerificationStatus, { name: 'VerificationStatus' });
 registerEnumType(DayOfWeek, { name: 'DayOfWeek' });
 registerEnumType(WorkAttributeType, { name: 'WorkAttributeType' });
+registerEnumType(ViewType, { name: 'ViewType' });

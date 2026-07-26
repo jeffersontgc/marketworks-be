@@ -574,6 +574,45 @@ type AnalyticsProfessionalMonthly {
   professional: User!
 }
 
+type ViewRecord {
+  uuid: String!
+  type: ViewType!
+  viewerFirstname: String!
+  viewerLastname: String!
+  viewerPictureProfile: String
+  viewerCityName: String
+  viewCount: Int!
+  createdAt: DateTime!
+  updatedAt: DateTime!
+}
+
+enum ViewType {
+  PROFILE
+  SERVICE
+}
+
+type ServiceViewCount {
+  serviceUuid: String!
+  title: String!
+  viewsCount: Int!
+  viewersCount: Int!
+}
+
+type ProfessionalViewSummary {
+  profileViewsCount: Int!
+  profileViewersCount: Int!
+  serviceViews: [ServiceViewCount!]!
+}
+
+type ViewersPaginated {
+  data: [ViewRecord!]!
+  total: Int!
+  currentPage: Int
+  prevPage: Int
+  nextPage: Int
+  lastPage: Int
+}
+
 type Query {
   me: User!
   myDocuments: [UserDoc!]!
@@ -613,6 +652,8 @@ type Query {
   professionalConversions(professionalUuid: String!): [AnalyticsProfessionalConversion!]!
   professionalReputation(professionalUuid: String!): [AnalyticsProfessionalReputation!]!
   professionalMonthlyTrend(professionalUuid: String!): [AnalyticsProfessionalMonthly!]!
+  professionalViewSummary(professionalUuid: String!): ProfessionalViewSummary!
+  viewers(professionalUuid: String, serviceUuid: String, page: Int! = 1, take: Int! = 10): ViewersPaginated!
 }
 
 input ServiceAttributeFilterInput {
@@ -677,6 +718,7 @@ type Mutation {
   updateSubscription(input: UpdateSubscriptionInput!): SuccessResponse!
   createCheckoutSession(input: CheckoutSessionInput!): StripeSessionResponse!
   createCustomerPortal: StripeSessionResponse!
+  registerView(input: RegisterViewInput!): SuccessResponse!
 }
 
 input RegisterInput {
@@ -945,4 +987,11 @@ input UpdateSubscriptionInput {
 
 input CheckoutSessionInput {
   priceId: String!
+}
+
+input RegisterViewInput {
+  viewerUuid: String!
+  type: ViewType!
+  professionalUuid: String
+  serviceUuid: String
 }

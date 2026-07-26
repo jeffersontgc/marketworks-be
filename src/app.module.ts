@@ -24,6 +24,7 @@ import { ConversationsModule } from './conversations/conversations.module';
 import { NotificationsModule } from './notifications/notifications.module';
 import { SubscriptionsModule } from './subscriptions/subscriptions.module';
 import { AnalyticsModule } from './analytics/analytics.module';
+import { ViewsModule } from './views/views.module';
 import { AuthModule } from './auth/auth.module';
 import { CitiesModule } from './cities/cities.module';
 import { MunicipalitiesModule } from './municipalities/municipalities.module';
@@ -112,6 +113,7 @@ import { MetricsModule } from './metrics/metrics.module';
     NotificationsModule,
     SubscriptionsModule,
     AnalyticsModule,
+    ViewsModule,
     FilesModule,
   ],
   controllers: [AppController],
