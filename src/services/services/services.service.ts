@@ -319,13 +319,41 @@ export class ServicesService {
       where.professionalId = In(profIds);
     }
 
-    const [data, total] = await this.serviceRepo.findAndCount({
-      where,
-      relations: SERVICE_RELATIONS,
-      skip,
-      take,
-      order: { createdAt: 'DESC' },
-    });
+    // Ranking: los profesionales Pro (suscripción activa) aparecen PRIMERO,
+    // luego por fecha. Se rankean IDs (patrón ids-first) para evitar el pitfall
+    // de DISTINCT + join + paginación de TypeORM; luego se hidratan con orden.
+    const total = await this.serviceRepo.count({ where });
+
+    const ranked = await this.serviceRepo
+      .createQueryBuilder('service')
+      .setFindOptions({ where })
+      .leftJoin(
+        'subscriptions',
+        'sub',
+        `sub.user_id = service.professional_id
+           AND sub.status IN (:...activeStatuses)
+           AND sub."deletedAt" IS NULL`,
+        { activeStatuses: ['active', 'trialing'] },
+      )
+      .select('service.id', 'id')
+      .addSelect('CASE WHEN sub.id IS NOT NULL THEN 0 ELSE 1 END', 'pro_rank')
+      .orderBy('pro_rank', 'ASC')
+      .addOrderBy('service.createdAt', 'DESC')
+      .offset(skip)
+      .limit(take)
+      .getRawMany<{ id: string }>();
+
+    const rankedIds = ranked.map((r) => Number(r.id));
+    const found = rankedIds.length
+      ? await this.serviceRepo.find({
+          where: { id: In(rankedIds) },
+          relations: SERVICE_RELATIONS,
+        })
+      : [];
+    const byId = new Map(found.map((s) => [s.id, s]));
+    const data = rankedIds
+      .map((id) => byId.get(id))
+      .filter((s): s is Service => !!s);
 
     const lastPage = Math.ceil(total / take);
     return {

@@ -503,6 +503,8 @@ type AnalyticsProfessionalFinancial {
   totalEarnedNio: Float!
   totalEarnedUsd: Float!
   monthlyCompletedJobsCount: Int!
+  earnedThisMonthNio: Float!
+  pendingEarningsNio: Float!
   jobsCompletedCount: Int!
   jobsCancelledCount: Int!
   lastWorkCompletedAt: DateTime

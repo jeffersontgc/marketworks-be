@@ -32,6 +32,14 @@ export class AnalyticsProfessionalFinancial {
   @Field(() => Int)
   monthlyCompletedJobsCount: number;
 
+  @Column({ name: 'earned_this_month_nio', type: 'decimal', precision: 12, scale: 2, default: 0 })
+  @Field(() => Float)
+  earnedThisMonthNio: number;
+
+  @Column({ name: 'pending_earnings_nio', type: 'decimal', precision: 12, scale: 2, default: 0 })
+  @Field(() => Float)
+  pendingEarningsNio: number;
+
   @Column({ name: 'jobs_completed_count', type: 'integer', default: 0 })
   @Field(() => Int)
   jobsCompletedCount: number;

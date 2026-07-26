@@ -1,10 +1,11 @@
 import {
   Injectable,
+  Logger,
   UnauthorizedException,
-  ConflictException,
   BadRequestException,
   Inject,
 } from '@nestjs/common';
+import { GraphQLError } from 'graphql';
 import { JwtService } from '@nestjs/jwt';
 import { ConfigType } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -44,6 +45,8 @@ interface RefreshTokenPayload {
 
 @Injectable()
 export class AuthService {
+  private readonly logger = new Logger(AuthService.name);
+
   constructor(
     @Inject(config.KEY)
     private readonly configService: ConfigType<typeof config>,
@@ -428,10 +431,14 @@ export class AuthService {
   // ────────────────────────────────────────────────────────────────────────────
 
   async registerClient(input: RegisterInput): Promise<AuthResponse> {
+    this.logger.log(`registerClient: intento email=${input.email}`);
     const existing = await this.usersService.findByEmail(input.email);
 
     if (existing) {
-      throw new ConflictException('El email ya está registrado');
+      this.logger.warn(`registerClient: email ya registrado (${input.email})`);
+      throw new GraphQLError('El email ya está registrado', {
+        extensions: { code: 'CONFLICT' },
+      });
     }
 
     const hashedPassword = await bcrypt.hash(input.password, 12);
@@ -468,6 +475,10 @@ export class AuthService {
       }),
     );
 
+    this.logger.log(
+      `registerClient: OK id=${saved.id} uuid=${saved.uuid} email=${saved.email}`,
+    );
+
     return {
       accessToken: this.generateAccessToken(saved),
       user: saved,
@@ -475,10 +486,16 @@ export class AuthService {
   }
 
   async registerProfessional(input: RegisterInput): Promise<AuthResponse> {
+    this.logger.log(`registerProfessional: intento email=${input.email}`);
     const existing = await this.usersService.findByEmail(input.email);
 
     if (existing) {
-      throw new ConflictException('El email ya está registrado');
+      this.logger.warn(
+        `registerProfessional: email ya registrado (${input.email})`,
+      );
+      throw new GraphQLError('El email ya está registrado', {
+        extensions: { code: 'CONFLICT' },
+      });
     }
 
     const hashedPassword = await bcrypt.hash(input.password, 12);
@@ -509,6 +526,10 @@ export class AuthService {
       isBilingual: input.isBilingual,
       handlesEmergencies: input.handlesEmergencies,
     });
+
+    this.logger.log(
+      `registerProfessional: OK id=${saved.id} uuid=${saved.uuid} email=${saved.email} work=${input.workTypeUuid ?? '-'}`,
+    );
 
     return {
       accessToken: this.generateAccessToken(saved),

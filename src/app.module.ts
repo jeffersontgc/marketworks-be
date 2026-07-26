@@ -6,8 +6,10 @@ import { ThrottlerModule } from '@nestjs/throttler';
 import { join } from 'path';
 import * as Joi from 'joi';
 import { EventEmitterModule } from '@nestjs/event-emitter';
+import { DataSource } from 'typeorm';
 const depthLimit = require('graphql-depth-limit');
 
+import { createLoaders } from './common/loaders/rating.loader';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { DatabaseModule } from './database/database.module';
@@ -56,15 +58,19 @@ import { MetricsModule } from './metrics/metrics.module';
       }),
     }),
     // GraphQL en modo code-first
-    GraphQLModule.forRoot<ApolloDriverConfig>({
+    GraphQLModule.forRootAsync<ApolloDriverConfig>({
       driver: ApolloDriver,
-      autoSchemaFile: join(process.cwd(), 'src/schema.graphql'),
-      playground: process.env.GRAPHQL_PLAYGROUND === '1',
-      introspection: process.env.GRAPHQL_PLAYGROUND === '1',
-      validationRules: [depthLimit(7)],
-      context: ({ req, res }) => ({
-        req,
-        res,
+      inject: [DataSource],
+      useFactory: (dataSource: DataSource) => ({
+        autoSchemaFile: join(process.cwd(), 'src/schema.graphql'),
+        playground: process.env.GRAPHQL_PLAYGROUND === '1',
+        introspection: process.env.GRAPHQL_PLAYGROUND === '1',
+        validationRules: [depthLimit(7)],
+        context: ({ req, res }) => ({
+          req,
+          res,
+          loaders: createLoaders(dataSource),
+        }),
       }),
     }),
     // Rate Limiting Global — Anti-DDoS / Anti-Brute Force

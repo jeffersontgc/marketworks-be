@@ -91,6 +91,32 @@ export class ProfessionalFinancialsListener {
         .andWhere('b.updatedAt >= :startOfMonth', { startOfMonth })
         .getCount();
 
+      // 3b. Dinero cobrado este mes (COMPLETED del mes) y por cobrar (activas).
+      const earnedMonthRow = await this.bookingRepo
+        .createQueryBuilder('b')
+        .where('b.professional_id = :id', { id: professional.id })
+        .andWhere('b.status = :status', { status: BookingStatus.COMPLETED })
+        .andWhere('b.updatedAt >= :startOfMonth', { startOfMonth })
+        .andWhere('b.total_price IS NOT NULL')
+        .select('SUM(b.total_price)', 'total')
+        .getRawOne<{ total: string }>();
+      const earnedThisMonthNio = Number(earnedMonthRow?.total ?? 0);
+
+      const pendingRow = await this.bookingRepo
+        .createQueryBuilder('b')
+        .where('b.professional_id = :id', { id: professional.id })
+        .andWhere('b.status IN (:...statuses)', {
+          statuses: [
+            BookingStatus.ACCEPTED,
+            BookingStatus.ON_THE_WAY,
+            BookingStatus.IN_PROGRESS,
+          ],
+        })
+        .andWhere('b.total_price IS NOT NULL')
+        .select('SUM(b.total_price)', 'total')
+        .getRawOne<{ total: string }>();
+      const pendingEarningsNio = Number(pendingRow?.total ?? 0);
+
       // 4. Upsert
       let row = await this.financialRepo.findOne({
         where: { professionalId: professional.id as any },
@@ -102,6 +128,8 @@ export class ProfessionalFinancialsListener {
         row.jobsCompletedCount = jobsCompletedCount;
         row.jobsCancelledCount = jobsCancelledCount;
         row.monthlyCompletedJobsCount = monthlyCompletedJobsCount;
+        row.earnedThisMonthNio = earnedThisMonthNio;
+        row.pendingEarningsNio = pendingEarningsNio;
         row.lastWorkCompletedAt =
           booking.status === BookingStatus.COMPLETED
             ? new Date()
@@ -116,6 +144,8 @@ export class ProfessionalFinancialsListener {
           jobsCompletedCount,
           jobsCancelledCount,
           monthlyCompletedJobsCount,
+          earnedThisMonthNio,
+          pendingEarningsNio,
           lastWorkCompletedAt:
             booking.status === BookingStatus.COMPLETED ? new Date() : undefined,
         });

@@ -5,9 +5,11 @@ import {
   Args,
   ResolveField,
   Parent,
+  Context,
   Int,
   Float,
 } from '@nestjs/graphql';
+import { GraphQLLoaders } from '../../common/loaders/rating.loader';
 import { UseGuards } from '@nestjs/common';
 import { User } from '../entities/user.entity';
 import { UserDoc } from '../entities/user-doc.entity';
@@ -164,15 +166,22 @@ export class UsersResolver {
   }
 
   // Calificación promedio del profesional (0 si no tiene reseñas).
+  // Usa DataLoader (batch por request) para evitar N+1 al listar usuarios.
   @ResolveField(() => Float, { name: 'rating' })
-  async rating(@Parent() user: User) {
-    return (await this.usersService.getRatingSummary(user.id)).avgRating;
+  async rating(
+    @Parent() user: User,
+    @Context() ctx: { loaders: GraphQLLoaders },
+  ) {
+    return (await ctx.loaders.ratingSummary.load(user.id)).avgRating;
   }
 
   // Cantidad de reseñas recibidas.
   @ResolveField(() => Int, { name: 'reviewsCount' })
-  async reviewsCount(@Parent() user: User) {
-    return (await this.usersService.getRatingSummary(user.id)).reviewsCount;
+  async reviewsCount(
+    @Parent() user: User,
+    @Context() ctx: { loaders: GraphQLLoaders },
+  ) {
+    return (await ctx.loaders.ratingSummary.load(user.id)).reviewsCount;
   }
 
   @Query(() => [User], { name: 'topRatedProfessionals' })
