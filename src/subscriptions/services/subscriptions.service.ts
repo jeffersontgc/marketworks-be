@@ -388,7 +388,10 @@ export class SubscriptionsService {
       { status: SubscriptionStatus.CANCELED },
     );
 
-    this.eventEmitter.emit('subscription.canceled', { uuid: existing.uuid });
+    this.eventEmitter.emit('subscription.canceled', {
+      uuid: existing.uuid,
+      userId: existing.userId,
+    });
     this.logger.log(`Suscripción cancelada en BD: ${existing.uuid}`);
   }
 
@@ -476,6 +479,7 @@ export class SubscriptionsService {
     this.eventEmitter.emit('subscription.payment.failed', {
       uuid: existing.uuid,
       userUuid: existing.user?.uuid,
+      userId: existing.userId,
     });
 
     this.logger.warn(

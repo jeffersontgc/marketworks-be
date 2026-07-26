@@ -9,6 +9,18 @@ import { CreateNotificationInput } from '../dto/create-notification.input';
 import { FetchNotificationsArgs } from '../dto/fetch-notifications.args';
 import { SuccessResponse } from '../../utils/models/success';
 import { PushService } from '../push/push.service';
+import { NotificationType } from '../../utils/enums';
+
+/** Parámetros del canal unificado de notificación (in-app + push). */
+export interface NotifyUserParams {
+  userId: number;
+  type: NotificationType;
+  title: string;
+  description: string;
+  redirectUuid?: string | null;
+  /** Columna de preferencia a respetar (si el usuario la apagó, no se envía). */
+  pref?: 'allow_messages' | 'allow_reviews';
+}
 
 @Injectable()
 export class NotificationsService {
@@ -19,6 +31,45 @@ export class NotificationsService {
     private readonly userRepo: Repository<User>,
     private readonly pushService: PushService,
   ) {}
+
+  /**
+   * Canal unificado: guarda la notificación in-app Y envía push al dispositivo
+   * del usuario, respetando su preferencia (si se indica). Los errores de push
+   * no interrumpen el flujo que la disparó.
+   */
+  async notifyUser(params: NotifyUserParams): Promise<void> {
+    const { userId, type, title, description, redirectUuid, pref } = params;
+
+    if (pref) {
+      // Sin fila de preferencias = todo permitido (default true).
+      const rows: { allow: boolean | null }[] = await this.userRepo.query(
+        `SELECT ${pref} AS allow FROM user_notification_settings WHERE user_id = $1`,
+        [userId],
+      );
+      if (rows[0] && rows[0].allow === false) return;
+    }
+
+    await this.notificationRepo.save(
+      this.notificationRepo.create({
+        uuid: uuidv4(),
+        userId,
+        type,
+        title,
+        description,
+        redirectUuid: redirectUuid ?? undefined,
+      }),
+    );
+
+    const user = await this.userRepo.findOne({ where: { id: userId } });
+    if (user?.expoPushToken) {
+      await this.pushService.sendToTokens(
+        [user.expoPushToken],
+        title,
+        description,
+        { type, redirectUuid: redirectUuid ?? null },
+      );
+    }
+  }
 
   /**
    * Push REAL de prueba al dispositivo del usuario (vía Expo Push API), con

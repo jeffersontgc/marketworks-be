@@ -8,6 +8,7 @@ import { Service } from '../services/entities/service.entity';
 import { NotificationsService } from './services/notifications.service';
 import { NotificationsResolver } from './resolvers/notifications.resolver';
 import { BookingStatusListener } from './listeners/booking-status.listener';
+import { SubscriptionListener } from './listeners/subscription.listener';
 import { PushService } from './push/push.service';
 import { FollowersFanoutProcessor } from './processors/followers-fanout.processor';
 import { UsersModule } from '../users/users.module';
@@ -31,6 +32,7 @@ import { UsersModule } from '../users/users.module';
     NotificationsService,
     NotificationsResolver,
     BookingStatusListener,
+    SubscriptionListener,
     PushService,
     FollowersFanoutProcessor,
   ],

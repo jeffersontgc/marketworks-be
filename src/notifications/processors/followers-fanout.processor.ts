@@ -7,15 +7,24 @@ import { Job } from 'bullmq';
 import { Notification } from '../entities/notification.entity';
 import { User } from '../../users/entities/user.entity';
 import { Service } from '../../services/entities/service.entity';
+import { Booking } from '../../bookings/entities/booking.entity';
 import { PushService } from '../push/push.service';
-import { NotificationType } from '../../utils/enums';
+import { NotificationsService } from '../services/notifications.service';
+import { BookingStatus, NotificationType } from '../../utils/enums';
 
 interface FanoutJob {
   professionalId: number | string;
   serviceId: number | string;
 }
 
+interface BookingJob {
+  bookingUuid: string;
+  /** Para booking-reminder: fecha agendada al programar (detecta reprogramación). */
+  expectedAtMs?: number;
+}
+
 const DB_BATCH = 500;
+const NI_TZ = 'America/Managua';
 
 /**
  * Procesa el fan-out de notificaciones a los seguidores de un profesional POR
@@ -33,15 +42,18 @@ export class FollowersFanoutProcessor extends WorkerHost {
     private readonly userRepo: Repository<User>,
     @InjectRepository(Service)
     private readonly serviceRepo: Repository<Service>,
+    @InjectRepository(Booking)
+    private readonly bookingRepo: Repository<Booking>,
     private readonly pushService: PushService,
+    private readonly notificationsService: NotificationsService,
   ) {
     super();
   }
 
-  async process(job: Job<FanoutJob>): Promise<void> {
+  async process(job: Job<FanoutJob | BookingJob>): Promise<void> {
     switch (job.name) {
       case 'promo-followers':
-        return this.fanout(job.data, {
+        return this.fanout(job.data as FanoutJob, {
           type: NotificationType.PROMO,
           prefColumn: 'allow_promos',
           copy: (proName, svc) => ({
@@ -50,7 +62,7 @@ export class FollowersFanoutProcessor extends WorkerHost {
           }),
         });
       case 'new-service-followers':
-        return this.fanout(job.data, {
+        return this.fanout(job.data as FanoutJob, {
           type: NotificationType.SERVICE_NEW,
           prefColumn: 'allow_services',
           copy: (proName, svc) => ({
@@ -58,9 +70,98 @@ export class FollowersFanoutProcessor extends WorkerHost {
             body: this.newServiceBody(svc),
           }),
         });
+      case 'pending-nudge':
+        return this.pendingNudge(job.data as BookingJob);
+      case 'booking-reminder':
+        return this.bookingReminder(job.data as BookingJob);
+      case 'review-reminder':
+        return this.reviewReminder(job.data as BookingJob);
       default:
         this.logger.warn(`Job desconocido: ${job.name}`);
     }
+  }
+
+  private loadBooking(uuid: string): Promise<Booking | null> {
+    return this.bookingRepo.findOne({
+      where: { uuid },
+      relations: { client: true, professional: true, service: true, review: true },
+    });
+  }
+
+  /** Nudge: la solicitud sigue pendiente → recordar al profesional. */
+  private async pendingNudge(data: BookingJob): Promise<void> {
+    const booking = await this.loadBooking(data.bookingUuid);
+    if (!booking || booking.status !== BookingStatus.PENDING) return;
+
+    const clientName = booking.client
+      ? `${booking.client.firstname} ${booking.client.lastname}`.trim()
+      : 'Un cliente';
+    await this.notificationsService.notifyUser({
+      userId: booking.professionalId,
+      type: NotificationType.BOOKING,
+      title: `⏳ ${clientName} sigue esperando su respuesta`,
+      description: `"${booking.service?.title ?? booking.title}" está pendiente. Respóndale antes de que busque a otro profesional.`,
+      redirectUuid: booking.uuid,
+    });
+  }
+
+  /** Recordatorio de cita → a cliente y profesional (si sigue vigente). */
+  private async bookingReminder(data: BookingJob): Promise<void> {
+    const booking = await this.loadBooking(data.bookingUuid);
+    if (!booking || booking.status !== BookingStatus.ACCEPTED) return;
+    // Si la cita se reprogramó después de agendar el recordatorio, se omite.
+    const scheduledMs = new Date(booking.scheduledAt).getTime();
+    if (data.expectedAtMs && Math.abs(scheduledMs - data.expectedAtMs) > 60_000)
+      return;
+
+    const serviceTitle = booking.service?.title ?? booking.title;
+    const when = new Date(booking.scheduledAt).toLocaleString('es-NI', {
+      timeZone: NI_TZ,
+      weekday: 'long',
+      day: 'numeric',
+      month: 'long',
+      hour: 'numeric',
+      minute: '2-digit',
+    });
+    const proName = booking.professional
+      ? `${booking.professional.firstname} ${booking.professional.lastname}`.trim()
+      : 'el profesional';
+    const clientName = booking.client
+      ? `${booking.client.firstname} ${booking.client.lastname}`.trim()
+      : 'el cliente';
+
+    await this.notificationsService.notifyUser({
+      userId: booking.clientId,
+      type: NotificationType.BOOKING,
+      title: 'Recordatorio de cita 📅',
+      description: `"${serviceTitle}" con ${proName} · ${when}. Tenga listo el PIN de inicio.`,
+      redirectUuid: booking.uuid,
+    });
+    await this.notificationsService.notifyUser({
+      userId: booking.professionalId,
+      type: NotificationType.BOOKING,
+      title: 'Recordatorio de cita 📅',
+      description: `"${serviceTitle}" con ${clientName} · ${when}.`,
+      redirectUuid: booking.uuid,
+    });
+  }
+
+  /** Recordatorio de calificar: 24h después de completar, si no hay reseña. */
+  private async reviewReminder(data: BookingJob): Promise<void> {
+    const booking = await this.loadBooking(data.bookingUuid);
+    if (!booking || booking.status !== BookingStatus.COMPLETED) return;
+    if (booking.review) return; // ya calificó
+
+    const proName = booking.professional
+      ? `${booking.professional.firstname} ${booking.professional.lastname}`.trim()
+      : 'el profesional';
+    await this.notificationsService.notifyUser({
+      userId: booking.clientId,
+      type: NotificationType.BOOKING,
+      title: `¿Cómo le fue con ${proName}? ⭐`,
+      description: `Califique "${booking.service?.title ?? booking.title}": su reseña ayuda a otros clientes a elegir bien.`,
+      redirectUuid: booking.uuid,
+    });
   }
 
   private cordoba(n: number): string {

@@ -19,7 +19,8 @@ import { CreateConversationInput } from '../dto/create-conversation.input';
 import { CreateMessageInput } from '../dto/create-message.input';
 import { FetchConversationsArgs } from '../dto/fetch-conversations.args';
 import { SuccessResponse } from '../../utils/models/success';
-import { MessageType, OfferStatus, BookingStatus } from '../../utils/enums';
+import { MessageType, OfferStatus, BookingStatus, NotificationType } from '../../utils/enums';
+import { NotificationsService } from '../../notifications/services/notifications.service';
 
 @Injectable()
 export class ConversationsService {
@@ -39,6 +40,7 @@ export class ConversationsService {
     @InjectRepository(User)
     private readonly userRepo: Repository<User>,
     private readonly eventEmitter: EventEmitter2,
+    private readonly notificationsService: NotificationsService,
   ) {}
 
   /**
@@ -330,6 +332,31 @@ export class ConversationsService {
       throw new NotFoundException('Error al recuperar el mensaje guardado');
     }
 
+    // Notifica al receptor (in-app + push), respetando su preferencia.
+    // `id` es bigint → puede hidratarse como string; se compara por String().
+    const recipientId =
+      String(sender.id) === String(conversation.clientId)
+        ? conversation.professionalId
+        : conversation.clientId;
+    const senderName = `${sender.firstname} ${sender.lastname}`.trim();
+    const body = isOffer
+      ? `Le envió una oferta de C$${Math.round(Number(offerAmount ?? 0)).toLocaleString('es-NI')}`
+      : content?.trim()
+        ? content.trim().slice(0, 120)
+        : 'Le envió un archivo adjunto.';
+    void this.notificationsService
+      .notifyUser({
+        userId: Number(recipientId),
+        type: NotificationType.MESSAGE,
+        title: isOffer
+          ? `${senderName} le envió una oferta 💰`
+          : `Nuevo mensaje de ${senderName}`,
+        description: body,
+        redirectUuid: conversation.uuid,
+        pref: 'allow_messages',
+      })
+      .catch(() => undefined); // la notificación nunca bloquea el envío
+
     return fullMessage;
   }
 
@@ -385,6 +412,27 @@ export class ConversationsService {
 
     message.offerStatus = accept ? OfferStatus.ACCEPTED : OfferStatus.REJECTED;
     await this.messageRepo.save(message);
+
+    // Notifica al emisor de la oferta el resultado (in-app + push).
+    const responderName = `${user.firstname} ${user.lastname}`.trim();
+    const amount =
+      message.offerAmount != null
+        ? `C$${Math.round(Number(message.offerAmount)).toLocaleString('es-NI')}`
+        : 'su oferta';
+    void this.notificationsService
+      .notifyUser({
+        userId: message.sender.id,
+        type: NotificationType.MESSAGE,
+        title: accept
+          ? `${responderName} aceptó su oferta 🤝`
+          : `${responderName} rechazó su oferta`,
+        description: accept
+          ? `Acuerdo por ${amount}. El trabajo quedó agendado.`
+          : `Puede enviar una nueva oferta desde el chat.`,
+        redirectUuid: message.conversation.uuid,
+        pref: 'allow_messages',
+      })
+      .catch(() => undefined);
 
     if (accept && message.conversation.booking) {
       const booking = message.conversation.booking;

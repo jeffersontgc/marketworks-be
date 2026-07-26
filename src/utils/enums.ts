@@ -34,6 +34,8 @@ export enum NotificationType {
   BOOKING = 'BOOKING',
   FOLLOW = 'FOLLOW',
   PROMO = 'PROMO',
+  /** Avisos del sistema: suscripción, hitos, recordatorios generales. */
+  SYSTEM = 'SYSTEM',
 }
 
 export enum ReportReason {

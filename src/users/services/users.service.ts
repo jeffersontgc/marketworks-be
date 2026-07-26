@@ -33,6 +33,8 @@ import { Notification } from '../../notifications/entities/notification.entity';
 import { Message } from '../../conversations/entities/message.entity';
 import { ProfessionalCoverage } from '../entities/professional-coverage.entity';
 import { UserAddress } from '../entities/user-address.entity';
+import { UserNotificationSetting } from '../entities/user-notification-setting.entity';
+import { UpdateNotificationSettingsInput } from '../dto/update-notification-settings.input';
 import { CreateUserAddressInput } from '../dto/create-user-address.input';
 import { UpdateUserAddressInput } from '../dto/update-user-address.input';
 import { CreateCoverageInput } from '../dto/create-coverage.input';
@@ -63,8 +65,38 @@ export class UsersService {
     private readonly coverageRepo: Repository<ProfessionalCoverage>,
     @InjectRepository(UserAddress)
     private readonly addressRepo: Repository<UserAddress>,
+    @InjectRepository(UserNotificationSetting)
+    private readonly notifSettingRepo: Repository<UserNotificationSetting>,
     private readonly eventEmitter: EventEmitter2,
   ) {}
+
+  // ─── Preferencias de notificación ───────────────────────────────────────────
+
+  /** Preferencias del usuario; si no existen aún, las crea con los defaults. */
+  async getNotificationSettings(
+    userUuid: string,
+  ): Promise<UserNotificationSetting> {
+    const user = await this.findOne(userUuid);
+    let settings = await this.notifSettingRepo.findOne({
+      where: { userId: user.id },
+    });
+    if (!settings) {
+      settings = await this.notifSettingRepo.save(
+        this.notifSettingRepo.create({ userId: user.id }),
+      );
+    }
+    return settings;
+  }
+
+  /** Actualización parcial de las preferencias (crea la fila si no existe). */
+  async updateNotificationSettings(
+    userUuid: string,
+    input: UpdateNotificationSettingsInput,
+  ): Promise<SuccessResponse> {
+    const settings = await this.getNotificationSettings(userUuid);
+    await this.notifSettingRepo.update({ id: settings.id }, { ...input });
+    return { status: 'ok', uuid: settings.uuid };
+  }
 
   // ─── Direcciones del cliente ────────────────────────────────────────────────
 

@@ -11,6 +11,7 @@ import { UsersModule } from '../users/users.module';
 import { BookingsModule } from '../bookings/bookings.module';
 import { ServicesModule } from '../services/services.module';
 import { AuthModule } from '../auth/auth.module';
+import { NotificationsModule } from '../notifications/notifications.module';
 
 @Module({
   imports: [
@@ -19,6 +20,8 @@ import { AuthModule } from '../auth/auth.module';
     BookingsModule,
     ServicesModule,
     AuthModule,
+    // Notificaciones in-app + push (mensajes nuevos / ofertas).
+    NotificationsModule,
   ],
   providers: [
     ConversationsService,

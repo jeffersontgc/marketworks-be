@@ -262,6 +262,7 @@ enum NotificationType {
   BOOKING
   FOLLOW
   PROMO
+  SYSTEM
 }
 
 type SubscriptionInvoice {
@@ -655,6 +656,7 @@ type FollowingPaginated {
 
 type Query {
   me: User!
+  myNotificationSettings: UserNotificationSetting!
   myDocuments: [UserDoc!]!
   myCoverages: [ProfessionalCoverage!]!
   myAddresses: [UserAddress!]!
@@ -725,6 +727,7 @@ type Mutation {
   refreshToken: AuthResponse!
   logout: SuccessResponse!
   updateMyProfile(input: UpdateMyProfileInput!): SuccessResponse!
+  updateMyNotificationSettings(input: UpdateNotificationSettingsInput!): SuccessResponse!
   registerPushToken(token: String!): SuccessResponse!
   createUserDoc(input: CreateUserDocInput!): SuccessResponse!
   removeUserDoc(uuid: String!): SuccessResponse!
@@ -806,6 +809,14 @@ input UpdateMyProfileInput {
   cityUuid: String
   municipalityUuid: String
   location: LocationInput
+}
+
+input UpdateNotificationSettingsInput {
+  allowMessages: Boolean
+  allowReviews: Boolean
+  allowServices: Boolean
+  allowPromos: Boolean
+  allowFollows: Boolean
 }
 
 input CreateUserDocInput {
@@ -969,6 +980,7 @@ input CreateBookingInput {
 input UpdateBookingInput {
   uuid: String!
   status: BookingStatus
+  actorUuid: String
   scheduledDate: DateTime
   address: String
   latitude: Float

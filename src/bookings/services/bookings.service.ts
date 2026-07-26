@@ -286,7 +286,8 @@ export class BookingsService {
   }
 
   async update(args: UpdateBookingInput): Promise<SuccessResponse> {
-    const { uuid, ...rest } = args;
+    // `actorUuid` no es columna: solo viaja en el evento para notificaciones.
+    const { uuid, actorUuid, ...rest } = args;
     const booking = await this.findOne(uuid);
 
     // Solo puede haber UN trabajo activo (en camino o en progreso) a la vez.
@@ -307,7 +308,11 @@ export class BookingsService {
     }
 
     await this.bookingRepo.update({ id: booking.id }, rest);
-    this.eventEmitter.emit('booking.updated', { uuid, status: rest.status });
+    this.eventEmitter.emit('booking.updated', {
+      uuid,
+      status: rest.status,
+      actorUuid,
+    });
     return { status: 'ok', uuid };
   }
 
@@ -396,6 +401,10 @@ export class BookingsService {
     const saved = await this.reviewRepo.save(review);
     this.eventEmitter.emit('review.created', {
       professionalUuid: professional.uuid,
+      professionalId: professional.id,
+      clientName: `${client.firstname} ${client.lastname}`.trim(),
+      rating: saved.rating,
+      bookingUuid: booking.uuid,
     });
     return { status: 'ok', uuid: saved.uuid };
   }

@@ -23,6 +23,8 @@ import { CreateCoverageInput } from '../dto/create-coverage.input';
 import { UpdateCoverageInput } from '../dto/update-coverage.input';
 import { ProfessionalCoverage } from '../entities/professional-coverage.entity';
 import { UserAddress } from '../entities/user-address.entity';
+import { UserNotificationSetting } from '../entities/user-notification-setting.entity';
+import { UpdateNotificationSettingsInput } from '../dto/update-notification-settings.input';
 import { CreateUserAddressInput } from '../dto/create-user-address.input';
 import { UpdateUserAddressInput } from '../dto/update-user-address.input';
 import { FetchUsersArgs } from '../dto/fetch-users.args';
@@ -45,6 +47,23 @@ export class UsersResolver {
     @Args('input') input: UpdateMyProfileInput,
   ) {
     return this.usersService.updateMyProfile(user.uuid, input);
+  }
+
+  /** Preferencias de notificación del usuario autenticado. */
+  @Query(() => UserNotificationSetting, { name: 'myNotificationSettings' })
+  @UseGuards(GqlAuthGuard)
+  myNotificationSettings(@CurrentUser() user: ValidatedUser) {
+    return this.usersService.getNotificationSettings(user.uuid);
+  }
+
+  /** Actualiza (parcialmente) las preferencias de notificación. */
+  @Mutation(() => SuccessResponse)
+  @UseGuards(GqlAuthGuard)
+  updateMyNotificationSettings(
+    @CurrentUser() user: ValidatedUser,
+    @Args('input') input: UpdateNotificationSettingsInput,
+  ) {
+    return this.usersService.updateNotificationSettings(user.uuid, input);
   }
 
   /** Registra/actualiza el token de Expo Push del usuario autenticado. */

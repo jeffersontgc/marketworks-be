@@ -20,6 +20,12 @@ export class UpdateBookingInput {
   @Field(() => BookingStatus, { nullable: true })
   status?: BookingStatus;
 
+  /** Quién realiza el cambio (para notificar a la contraparte, ej. cancelación). */
+  @IsOptional()
+  @IsUUID()
+  @Field(() => String, { nullable: true })
+  actorUuid?: string;
+
   @IsOptional()
   @IsDate()
   @Field(() => Date, { nullable: true })
