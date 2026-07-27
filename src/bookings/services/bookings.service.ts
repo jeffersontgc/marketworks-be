@@ -151,6 +151,8 @@ export class BookingsService {
       repeatClientsCount: 0,
       repeatClientRate: 0,
       serviceBreakdown: [],
+      favoritesCount: 0,
+      followersCount: 0,
     };
 
     const user = await this.userRepo.findOne({
@@ -221,12 +223,25 @@ export class BookingsService {
       revenueNio: Number(r.revenue),
     }));
 
+    // ── Señales de demanda: guardados en favoritos + seguidores ─────────────
+    const favRows: { c: string }[] = await this.bookingRepo.query(
+      `SELECT COUNT(DISTINCT f.user_id)::int AS c
+         FROM user_favorites f
+         JOIN services s ON s.id = f.service_id
+        WHERE s.professional_id = $1 AND s."deletedAt" IS NULL`,
+      [proId],
+    );
+    const favoritesCount = Number(favRows[0]?.c ?? 0);
+    const followersCount = Number(user.followersCount ?? 0);
+
     return {
       ratingDistribution,
       totalClientsCount,
       repeatClientsCount,
       repeatClientRate,
       serviceBreakdown,
+      favoritesCount,
+      followersCount,
     };
   }
 

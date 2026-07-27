@@ -51,6 +51,7 @@ describe('FollowersFanoutProcessor', () => {
 
   beforeEach(async () => {
     jest.clearAllMocks();
+    mockNotifRepo.query.mockResolvedValue([]); // default: sin filas
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -298,6 +299,35 @@ describe('FollowersFanoutProcessor', () => {
       expect(tokens).toEqual(['ExponentPushToken[a]', null]);
       expect(title).toContain('lanzó una promoción');
       expect(body).toContain('−30%');
+    });
+
+    it('también notifica a quienes GUARDARON el servicio (texto de favorito)', async () => {
+      mockUserRepo.findOne.mockResolvedValue({ id: 2, firstname: 'Juan', lastname: 'Pérez' });
+      mockServiceRepo.findOne.mockResolvedValue({
+        id: 30,
+        uuid: 'svc-uuid',
+        title: 'Instalación de aire',
+        basePrice: 1000,
+        promoPrice: 700,
+        promoEndAt: new Date(Date.now() + 48 * HOUR_MS),
+        photo: null,
+      });
+      // 1ª query: seguidores (vacío) · 2ª query: favoritos (1 usuario).
+      mockNotifRepo.query
+        .mockResolvedValueOnce([])
+        .mockResolvedValueOnce([
+          { f_id: '1', user_id: '200', token: 'ExponentPushToken[b]' },
+        ]);
+
+      await processor.process(
+        job('promo-followers', { professionalId: 2, serviceId: 30 }),
+      );
+
+      expect(mockNotifRepo.insert).toHaveBeenCalledTimes(1);
+      const inserted = mockNotifRepo.insert.mock.calls[0][0];
+      expect(inserted).toHaveLength(1);
+      expect(inserted[0].title).toContain('entró en promoción');
+      expect(inserted[0].userId).toBe(200);
     });
 
     it('sin seguidores no inserta ni envía nada', async () => {

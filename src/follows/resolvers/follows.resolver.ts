@@ -1,4 +1,7 @@
 import { Resolver, Query, Mutation, Args, Int } from '@nestjs/graphql';
+import { UseGuards } from '@nestjs/common';
+import { GqlAuthGuard } from '../../auth/guards/gql-auth.guard';
+import { ProSubscriptionGuard } from '../../auth/guards/pro-subscription.guard';
 import { FollowsService } from '../services/follows.service';
 import { FollowersPaginated, FollowingPaginated } from '../models/followers';
 import { SuccessResponse } from '../../utils/models/success';
@@ -31,7 +34,9 @@ export class FollowsResolver {
     return this.followsService.isFollowing(followerUuid, professionalUuid);
   }
 
+  /** Lista de seguidores del profesional. Solo Pro y dueño. */
   @Query(() => FollowersPaginated, { name: 'followers' })
+  @UseGuards(GqlAuthGuard, ProSubscriptionGuard)
   followers(
     @Args('professionalUuid', { type: () => String }) professionalUuid: string,
     @Args('page', { type: () => Int, nullable: true, defaultValue: 1 })

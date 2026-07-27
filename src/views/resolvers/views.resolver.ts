@@ -1,4 +1,7 @@
 import { Resolver, Query, Mutation, Args } from '@nestjs/graphql';
+import { UseGuards } from '@nestjs/common';
+import { GqlAuthGuard } from '../../auth/guards/gql-auth.guard';
+import { ProSubscriptionGuard } from '../../auth/guards/pro-subscription.guard';
 import { ViewsService } from '../services/views.service';
 import { RegisterViewInput } from '../dto/register-view.input';
 import { FetchViewersArgs } from '../dto/fetch-viewers.args';
@@ -24,8 +27,9 @@ export class ViewsResolver {
     return this.viewsService.getSummary(professionalUuid);
   }
 
-  /** Listado paginado de quién vio (perfil o un servicio). */
+  /** Listado paginado de quién vio (perfil o un servicio). Solo Pro y dueño. */
   @Query(() => ViewersPaginated, { name: 'viewers' })
+  @UseGuards(GqlAuthGuard, ProSubscriptionGuard)
   viewers(@Args() args: FetchViewersArgs) {
     return this.viewsService.getViewers(args);
   }

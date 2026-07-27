@@ -65,8 +65,9 @@ export class FollowersFanoutProcessor extends WorkerHost {
 
   async process(job: Job<FanoutJob | BookingJob>): Promise<void> {
     switch (job.name) {
-      case 'promo-followers':
-        return this.fanout(job.data as FanoutJob, {
+      case 'promo-followers': {
+        const data = job.data as FanoutJob;
+        await this.fanout(data, {
           type: NotificationType.PROMO,
           prefColumn: 'allow_promos',
           copy: (proName, svc) => ({
@@ -74,6 +75,10 @@ export class FollowersFanoutProcessor extends WorkerHost {
             body: this.promoBody(svc),
           }),
         });
+        // También a quienes GUARDARON el servicio (sin duplicar seguidores).
+        await this.promoFavoritersFanout(data);
+        return;
+      }
       case 'new-service-followers':
         return this.fanout(job.data as FanoutJob, {
           type: NotificationType.SERVICE_NEW,
@@ -94,6 +99,73 @@ export class FollowersFanoutProcessor extends WorkerHost {
       default:
         this.logger.warn(`Job desconocido: ${job.name}`);
     }
+  }
+
+  /**
+   * Promo → usuarios que GUARDARON el servicio en favoritos. Mismo esquema por
+   * lotes que el fan-out de seguidores; excluye a quienes ya siguen al pro
+   * (esos ya recibieron la notificación de seguidores) y respeta allow_promos.
+   */
+  private async promoFavoritersFanout(data: FanoutJob): Promise<void> {
+    const svc = await this.serviceRepo.findOne({
+      where: { id: Number(data.serviceId) },
+    });
+    if (!svc) return;
+
+    const title = '¡Un servicio que guardó entró en promoción! 🔥';
+    const description = this.promoBody(svc);
+
+    let lastId = 0;
+    let total = 0;
+    // eslint-disable-next-line no-constant-condition
+    while (true) {
+      const rows: { f_id: string; user_id: string; token: string | null }[] =
+        await this.notifRepo.query(
+          `SELECT f.id AS f_id, f.user_id AS user_id, u.expo_push_token AS token
+             FROM user_favorites f
+             JOIN users u ON u.id = f.user_id
+             LEFT JOIN user_notification_settings s ON s.user_id = f.user_id
+            WHERE f.service_id = $1
+              AND f.id > $2
+              AND COALESCE(s.allow_promos, true) = true
+              AND NOT EXISTS (
+                SELECT 1 FROM user_follows uf
+                 WHERE uf.follower_id = f.user_id
+                   AND uf.professional_id = $3
+              )
+            ORDER BY f.id ASC
+            LIMIT $4`,
+          [svc.id, lastId, Number(data.professionalId), DB_BATCH],
+        );
+      if (rows.length === 0) break;
+
+      const notifications = rows.map((r) =>
+        this.notifRepo.create({
+          userId: Number(r.user_id),
+          type: NotificationType.PROMO,
+          title,
+          description,
+          redirectUuid: svc.uuid,
+          isRead: false,
+        }),
+      );
+      await this.notifRepo.insert(notifications);
+
+      await this.pushService.sendToTokens(
+        rows.map((r) => r.token),
+        title,
+        description,
+        { type: NotificationType.PROMO, serviceUuid: svc.uuid },
+      );
+
+      total += rows.length;
+      lastId = Number(rows[rows.length - 1].f_id);
+      if (rows.length < DB_BATCH) break;
+    }
+
+    this.logger.log(
+      `Fan-out PROMO (favoritos) servicio=${svc.uuid} → ${total} notificados`,
+    );
   }
 
   /** Recordatorio: el plan Pro se renueva/vence pronto (si sigue vigente). */

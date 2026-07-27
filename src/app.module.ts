@@ -28,6 +28,7 @@ import { SubscriptionsModule } from './subscriptions/subscriptions.module';
 import { AnalyticsModule } from './analytics/analytics.module';
 import { ViewsModule } from './views/views.module';
 import { FollowsModule } from './follows/follows.module';
+import { FavoritesModule } from './favorites/favorites.module';
 import { AuthModule } from './auth/auth.module';
 import { CitiesModule } from './cities/cities.module';
 import { MunicipalitiesModule } from './municipalities/municipalities.module';
@@ -129,6 +130,7 @@ import { MetricsModule } from './metrics/metrics.module';
     AnalyticsModule,
     ViewsModule,
     FollowsModule,
+    FavoritesModule,
     FilesModule,
   ],
   controllers: [AppController],

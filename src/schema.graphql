@@ -448,6 +448,8 @@ type ProfessionalAdvancedStats {
   repeatClientsCount: Int!
   repeatClientRate: Int!
   serviceBreakdown: [ServicePerformance!]!
+  favoritesCount: Int!
+  followersCount: Int!
 }
 
 type ConversationsPaginated {
@@ -654,6 +656,31 @@ type FollowingPaginated {
   nextPage: Int
 }
 
+type FavoriteUuids {
+  serviceUuids: [String!]!
+  professionalUuids: [String!]!
+}
+
+type FavoriteProfessionalRow {
+  uuid: String!
+  professionalUuid: String!
+  firstname: String!
+  lastname: String!
+  pictureProfile: String
+  isVerified: Boolean!
+  profession: String
+  cityName: String
+  rating: Float!
+  reviewsCount: Int!
+}
+
+type FavoriteProfessionalsPaginated {
+  data: [FavoriteProfessionalRow!]!
+  total: Int!
+  currentPage: Int
+  nextPage: Int
+}
+
 type Query {
   me: User!
   myNotificationSettings: UserNotificationSetting!
@@ -699,6 +726,9 @@ type Query {
   isFollowing(followerUuid: String!, professionalUuid: String!): Boolean!
   followers(professionalUuid: String!, page: Int = 1, take: Int = 10): FollowersPaginated!
   following(followerUuid: String!, page: Int = 1, take: Int = 10): FollowingPaginated!
+  myFavoriteUuids(userUuid: String!): FavoriteUuids!
+  myFavoriteServices(userUuid: String!, page: Int = 1, take: Int = 10): ServicesPaginated!
+  myFavoriteProfessionals(userUuid: String!, page: Int = 1, take: Int = 10): FavoriteProfessionalsPaginated!
 }
 
 input ServiceAttributeFilterInput {
@@ -770,6 +800,8 @@ type Mutation {
   registerView(input: RegisterViewInput!): SuccessResponse!
   followProfessional(followerUuid: String!, professionalUuid: String!): SuccessResponse!
   unfollowProfessional(followerUuid: String!, professionalUuid: String!): SuccessResponse!
+  toggleServiceFavorite(userUuid: String!, serviceUuid: String!): SuccessResponse!
+  toggleProfessionalFavorite(userUuid: String!, professionalUuid: String!): SuccessResponse!
 }
 
 input RegisterInput {

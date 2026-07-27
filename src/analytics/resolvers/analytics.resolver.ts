@@ -1,6 +1,7 @@
 import { Resolver, Query, Args } from '@nestjs/graphql';
 import { UseGuards } from '@nestjs/common';
 import { GqlAuthGuard } from '../../auth/guards/gql-auth.guard';
+import { ProSubscriptionGuard } from '../../auth/guards/pro-subscription.guard';
 import { AnalyticsService } from '../services/analytics.service';
 import { AnalyticsAdminFinancialsKpi } from '../entities/analytics-admin-financials-kpi.entity';
 import { AnalyticsAdminSecurityAudit } from '../entities/analytics-admin-security-audit.entity';
@@ -44,6 +45,7 @@ export class AnalyticsResolver {
   }
 
   @Query(() => [AnalyticsProfessionalConversion], { name: 'professionalConversions' })
+  @UseGuards(ProSubscriptionGuard)
   getProConversion(@Args() args: FetchProAnalyticsArgs) {
     return this.analyticsService.getProConversion(args);
   }
@@ -54,6 +56,7 @@ export class AnalyticsResolver {
   }
 
   @Query(() => [AnalyticsProfessionalMonthly], { name: 'professionalMonthlyTrend' })
+  @UseGuards(ProSubscriptionGuard)
   getProMonthlyTrend(@Args() args: FetchProAnalyticsArgs) {
     return this.analyticsService.getProMonthlyTrend(args);
   }

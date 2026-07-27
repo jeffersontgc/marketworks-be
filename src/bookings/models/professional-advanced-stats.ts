@@ -52,4 +52,12 @@ export class ProfessionalAdvancedStats {
   /** Rendimiento por servicio (top por ingresos). */
   @Field(() => [ServicePerformance])
   serviceBreakdown: ServicePerformance[];
+
+  /** Clientes distintos que guardaron alguno de sus servicios en favoritos. */
+  @Field(() => Int)
+  favoritesCount: number;
+
+  /** Seguidores actuales del profesional. */
+  @Field(() => Int)
+  followersCount: number;
 }

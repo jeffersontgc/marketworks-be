@@ -1,4 +1,7 @@
 import { Resolver, Query, Mutation, Args, Int } from '@nestjs/graphql';
+import { UseGuards } from '@nestjs/common';
+import { GqlAuthGuard } from '../../auth/guards/gql-auth.guard';
+import { ProSubscriptionGuard } from '../../auth/guards/pro-subscription.guard';
 import { Booking } from '../entities/booking.entity';
 import { Review } from '../entities/review.entity';
 import { BookingsService } from '../services/bookings.service';
@@ -46,6 +49,7 @@ export class BookingsResolver {
 
   /** Estadísticas avanzadas (Pro): calificaciones, recurrencia, por servicio. */
   @Query(() => ProfessionalAdvancedStats, { name: 'professionalAdvancedStats' })
+  @UseGuards(GqlAuthGuard, ProSubscriptionGuard)
   professionalAdvancedStats(
     @Args('professionalUuid', { type: () => String }) professionalUuid: string,
   ) {

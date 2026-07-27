@@ -434,14 +434,27 @@ export class ServicesService {
    * servicios activos recientes si no hay suficientes con reservas. Solo activos.
    */
   async findPopular(limit = 8): Promise<Service[]> {
-    // 1. Conteo de reservas por servicio (más reservas primero).
+    // 1. Ranking por demanda: reservas (peso 1) + guardados en favoritos
+    //    (peso 0.5) — los favoritos son señal de interés aunque aún no reserven.
     const counts: { service_id: string }[] =
       await this.serviceRepo.manager.query(
-        `SELECT service_id
-           FROM bookings
-          WHERE service_id IS NOT NULL AND "deletedAt" IS NULL
-          GROUP BY service_id
-          ORDER BY COUNT(*) DESC
+        `SELECT s.id AS service_id
+           FROM services s
+           LEFT JOIN (
+             SELECT service_id, COUNT(*) AS cnt
+               FROM bookings
+              WHERE service_id IS NOT NULL AND "deletedAt" IS NULL
+              GROUP BY service_id
+           ) b ON b.service_id = s.id
+           LEFT JOIN (
+             SELECT service_id, COUNT(*) AS cnt
+               FROM user_favorites
+              WHERE service_id IS NOT NULL
+              GROUP BY service_id
+           ) f ON f.service_id = s.id
+          WHERE s."deletedAt" IS NULL
+            AND (b.cnt IS NOT NULL OR f.cnt IS NOT NULL)
+          ORDER BY (COALESCE(b.cnt, 0) + 0.5 * COALESCE(f.cnt, 0)) DESC
           LIMIT $1`,
         [limit],
       );
