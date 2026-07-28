@@ -67,6 +67,7 @@ export enum UserRole {
   ADMIN = 'ADMIN',
   PROFESSIONAL = 'PROFESSIONAL',
   CLIENT = 'CLIENT',
+  SUPPORT = 'SUPPORT',
 }
 
 export enum VerificationStatus {
@@ -100,6 +101,36 @@ export enum ViewType {
   SERVICE = 'SERVICE',
 }
 
+/** Tipo de conversación: de un servicio (booking) o con soporte al cliente. */
+export enum ConversationType {
+  SERVICE = 'SERVICE',
+  SUPPORT = 'SUPPORT',
+}
+
+/** Ciclo de vida de un ticket de soporte. */
+export enum SupportTicketStatus {
+  OPEN = 'OPEN',
+  IN_PROGRESS = 'IN_PROGRESS',
+  RESOLVED = 'RESOLVED',
+  CLOSED = 'CLOSED',
+}
+
+/** Categoría del ticket (triage y métricas). */
+export enum SupportTicketCategory {
+  PAYMENTS = 'PAYMENTS',
+  ACCOUNT = 'ACCOUNT',
+  BOOKINGS = 'BOOKINGS',
+  VERIFICATION = 'VERIFICATION',
+  OTHER = 'OTHER',
+}
+
+/** A quién aplica una FAQ de soporte. */
+export enum FaqAudience {
+  ALL = 'ALL',
+  CLIENT = 'CLIENT',
+  PROFESSIONAL = 'PROFESSIONAL',
+}
+
 // Registrar los enums en el motor GraphQL
 registerEnumType(BanStatus, { name: 'BanStatus' });
 registerEnumType(BookingStatus, { name: 'BookingStatus' });
@@ -114,3 +145,7 @@ registerEnumType(VerificationStatus, { name: 'VerificationStatus' });
 registerEnumType(DayOfWeek, { name: 'DayOfWeek' });
 registerEnumType(WorkAttributeType, { name: 'WorkAttributeType' });
 registerEnumType(ViewType, { name: 'ViewType' });
+registerEnumType(ConversationType, { name: 'ConversationType' });
+registerEnumType(SupportTicketStatus, { name: 'SupportTicketStatus' });
+registerEnumType(SupportTicketCategory, { name: 'SupportTicketCategory' });
+registerEnumType(FaqAudience, { name: 'FaqAudience' });

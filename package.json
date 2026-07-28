@@ -20,7 +20,7 @@
     "test:e2e": "jest --config ./test/jest-e2e.json",
     "typeorm": "typeorm-ts-node-commonjs -d ./ormconfig.ts",
     "migrations:generate": "yarn typeorm migration:generate",
-    "migrations:run": "yarn typeorm migration:run",
+    "migrations:run": "yarn typeorm migration:run -t each",
     "migrations:create": "yarn typeorm migration:create",
     "migrations:revert": "yarn typeorm migration:revert",
     "db:seed": "ts-node src/database/seeds/roles.seed.ts && ts-node src/database/seeds/geographic.seed.ts && ts-node src/database/seeds/works.seed.ts",

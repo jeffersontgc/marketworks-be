@@ -29,6 +29,7 @@ import { AnalyticsModule } from './analytics/analytics.module';
 import { ViewsModule } from './views/views.module';
 import { FollowsModule } from './follows/follows.module';
 import { FavoritesModule } from './favorites/favorites.module';
+import { SupportModule } from './support/support.module';
 import { AuthModule } from './auth/auth.module';
 import { CitiesModule } from './cities/cities.module';
 import { MunicipalitiesModule } from './municipalities/municipalities.module';
@@ -80,21 +81,25 @@ import { MetricsModule } from './metrics/metrics.module';
     }),
     // Rate Limiting Global — Anti-DDoS / Anti-Brute Force
     // 3 perfiles: default (general) | auth (login/register) | strict (refresh)
+    // Solo activo en producción: en desarrollo bloquea el flujo de QA.
     ThrottlerModule.forRoot([
       {
         name: 'default',
         ttl: 60_000, // ventana de 1 minuto
         limit: 100, // máx 100 requests por ventana (general)
+        skipIf: () => process.env.NODE_ENV !== 'production',
       },
       {
         name: 'auth',
         ttl: 900_000, // ventana de 15 minutos
-        limit: 10, // máx 10 intentos de login/registro por 15 min
+        limit: 30, // máx 30 intentos de login/registro por 15 min
+        skipIf: () => process.env.NODE_ENV !== 'production',
       },
       {
         name: 'strict',
         ttl: 900_000, // ventana de 15 minutos
-        limit: 5, // máx 5 refresh token requests por 15 min
+        limit: 15, // máx 15 refresh token requests por 15 min
+        skipIf: () => process.env.NODE_ENV !== 'production',
       },
     ]),
     DatabaseModule,
@@ -131,6 +136,7 @@ import { MetricsModule } from './metrics/metrics.module';
     ViewsModule,
     FollowsModule,
     FavoritesModule,
+    SupportModule,
     FilesModule,
   ],
   controllers: [AppController],

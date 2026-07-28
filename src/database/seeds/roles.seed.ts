@@ -22,6 +22,11 @@ export async function seedRoles(dataSource: DataSource): Promise<void> {
       name: 'Cliente',
       status: true,
     },
+    {
+      value: UserRole.SUPPORT,
+      name: 'Soporte',
+      status: true,
+    },
   ];
 
   for (const roleData of roles) {

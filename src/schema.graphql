@@ -186,18 +186,24 @@ enum OfferStatus {
 
 type Conversation {
   uuid: String!
+  type: ConversationType!
   isClosed: Boolean!
   createdAt: DateTime!
   updatedAt: DateTime!
   client: User!
   professional: User!
-  booking: Booking!
+  booking: Booking
   messages: [Message]!
   lastMessagePreview: String
   lastMessageAt: DateTime
   lastMessageMine: Boolean
   lastMessageRead: Boolean
   unreadCount: Int!
+}
+
+enum ConversationType {
+  SERVICE
+  SUPPORT
 }
 
 type Review {
@@ -310,6 +316,7 @@ enum UserRole {
   ADMIN
   PROFESSIONAL
   CLIENT
+  SUPPORT
 }
 
 type User {
@@ -681,6 +688,87 @@ type FavoriteProfessionalsPaginated {
   nextPage: Int
 }
 
+type SupportTicket {
+  uuid: String!
+  title: String!
+  reason: String!
+  category: SupportTicketCategory!
+  status: SupportTicketStatus!
+  isPro: Boolean!
+  firstResponseAt: DateTime
+  resolvedAt: DateTime
+  rating: Int
+  createdAt: DateTime!
+  updatedAt: DateTime!
+  user: User!
+  assignedTo: User
+  conversation: Conversation
+}
+
+enum SupportTicketCategory {
+  PAYMENTS
+  ACCOUNT
+  BOOKINGS
+  VERIFICATION
+  OTHER
+}
+
+enum SupportTicketStatus {
+  OPEN
+  IN_PROGRESS
+  RESOLVED
+  CLOSED
+}
+
+type SupportFaq {
+  uuid: String!
+  question: String!
+  answer: String!
+  audience: FaqAudience!
+  sortOrder: Int!
+  isActive: Boolean!
+  createdAt: DateTime!
+  updatedAt: DateTime!
+}
+
+enum FaqAudience {
+  ALL
+  CLIENT
+  PROFESSIONAL
+}
+
+type SupportTicketsPaginated {
+  data: [SupportTicket!]!
+  total: Int!
+  currentPage: Int
+  nextPage: Int
+}
+
+type SupportAgent {
+  uuid: String!
+  firstname: String!
+  lastname: String!
+  email: String!
+  pictureProfile: String
+  active: Boolean!
+  createdAt: DateTime!
+  activeTickets: Int!
+  resolvedTickets: Int!
+  avgRating: Float
+}
+
+type SupportMetrics {
+  total: Int!
+  open: Int!
+  inProgress: Int!
+  resolved: Int!
+  closed: Int!
+  proTickets: Int!
+  last7Days: Int!
+  avgRating: Float
+  avgFirstResponseMinutes: Float
+}
+
 type Query {
   me: User!
   myNotificationSettings: UserNotificationSetting!
@@ -729,6 +817,13 @@ type Query {
   myFavoriteUuids(userUuid: String!): FavoriteUuids!
   myFavoriteServices(userUuid: String!, page: Int = 1, take: Int = 10): ServicesPaginated!
   myFavoriteProfessionals(userUuid: String!, page: Int = 1, take: Int = 10): FavoriteProfessionalsPaginated!
+  mySupportTickets(page: Int = 1, take: Int = 10): SupportTicketsPaginated!
+  supportFaqs(audience: FaqAudience): [SupportFaq!]!
+  supportTickets(status: SupportTicketStatus, page: Int! = 1, take: Int! = 10): SupportTicketsPaginated!
+  supportTicket(uuid: String!): SupportTicket!
+  allSupportFaqs: [SupportFaq!]!
+  supportAgents: [SupportAgent!]!
+  supportMetrics: SupportMetrics!
 }
 
 input ServiceAttributeFilterInput {
@@ -802,6 +897,17 @@ type Mutation {
   unfollowProfessional(followerUuid: String!, professionalUuid: String!): SuccessResponse!
   toggleServiceFavorite(userUuid: String!, serviceUuid: String!): SuccessResponse!
   toggleProfessionalFavorite(userUuid: String!, professionalUuid: String!): SuccessResponse!
+  createSupportTicket(input: CreateSupportTicketInput!): SuccessResponse!
+  rateSupportTicket(input: RateSupportTicketInput!): SuccessResponse!
+  assignSupportTicket(ticketUuid: String!): SuccessResponse!
+  replySupportTicket(ticketUuid: String!, content: String!): SuccessResponse!
+  resolveSupportTicket(ticketUuid: String!): SuccessResponse!
+  updateSupportTicketStatus(ticketUuid: String!, status: SupportTicketStatus!): SuccessResponse!
+  createSupportFaq(input: CreateSupportFaqInput!): SuccessResponse!
+  updateSupportFaq(input: UpdateSupportFaqInput!): SuccessResponse!
+  removeSupportFaq(uuid: String!): SuccessResponse!
+  createSupportAgent(input: CreateSupportAgentInput!): SuccessResponse!
+  setSupportAgentStatus(input: SetSupportAgentStatusInput!): SuccessResponse!
 }
 
 input RegisterInput {
@@ -1086,4 +1192,43 @@ input RegisterViewInput {
   type: ViewType!
   professionalUuid: String
   serviceUuid: String
+}
+
+input CreateSupportTicketInput {
+  title: String!
+  reason: String!
+  category: SupportTicketCategory
+}
+
+input RateSupportTicketInput {
+  ticketUuid: String!
+  rating: Int!
+}
+
+input CreateSupportFaqInput {
+  question: String!
+  answer: String!
+  audience: FaqAudience
+  sortOrder: Int
+}
+
+input UpdateSupportFaqInput {
+  uuid: String!
+  question: String
+  answer: String
+  audience: FaqAudience
+  sortOrder: Int
+  isActive: Boolean
+}
+
+input CreateSupportAgentInput {
+  firstname: String!
+  lastname: String!
+  email: String!
+  password: String!
+}
+
+input SetSupportAgentStatusInput {
+  uuid: String!
+  active: Boolean!
 }

@@ -14,6 +14,7 @@ import {
 import { User } from '../../users/entities/user.entity';
 import { Booking } from '../../bookings/entities/booking.entity';
 import { Message } from './message.entity';
+import { ConversationType } from '../../utils/enums';
 
 @Entity({ name: 'conversations' })
 @ObjectType()
@@ -34,9 +35,15 @@ export class Conversation {
   @HideField()
   professionalId: number;
 
-  @Column({ name: 'booking_id', type: 'bigint', unique: true })
+  /** Nulo en conversaciones de SOPORTE (no están ligadas a un servicio). */
+  @Column({ name: 'booking_id', type: 'bigint', unique: true, nullable: true })
   @HideField()
-  bookingId: number;
+  bookingId?: number | null;
+
+  /** SERVICE (chat de un trabajo) o SUPPORT (chat con soporte al cliente). */
+  @Column({ type: 'enum', enum: ConversationType, default: ConversationType.SERVICE })
+  @Field(() => ConversationType)
+  type: ConversationType;
 
   @Column({ name: 'is_closed', type: 'boolean', default: false })
   @Field(() => Boolean)
@@ -64,10 +71,13 @@ export class Conversation {
   @Field(() => User)
   professional: User;
 
-  @OneToOne(() => Booking, (booking) => booking.conversation, { onDelete: 'CASCADE' })
+  @OneToOne(() => Booking, (booking) => booking.conversation, {
+    onDelete: 'CASCADE',
+    nullable: true,
+  })
   @JoinColumn({ name: 'booking_id' })
-  @Field(() => Booking)
-  booking: Booking;
+  @Field(() => Booking, { nullable: true })
+  booking?: Booking | null;
 
   @OneToMany(() => Message, (message) => message.conversation)
   @Field(() => [Message], { nullable: 'items' })

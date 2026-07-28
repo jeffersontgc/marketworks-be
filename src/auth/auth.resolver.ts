@@ -57,7 +57,7 @@ export class AuthResolver {
 
   @Mutation(() => AuthResponse)
   @UseGuards(GqlThrottlerGuard)
-  @Throttle({ auth: {} })
+  // @Throttle({ auth: {} })
   async login(
     @Args('input') input: LoginInput,
     @Context() ctx: { res: Response },
@@ -86,9 +86,7 @@ export class AuthResolver {
   @Mutation(() => SuccessResponse)
   @UseGuards(GqlThrottlerGuard)
   @Throttle({ auth: {} })
-  requestPasswordReset(
-    @Args('email') email: string,
-  ): Promise<SuccessResponse> {
+  requestPasswordReset(@Args('email') email: string): Promise<SuccessResponse> {
     return this.authService.requestPasswordReset(email);
   }
 
