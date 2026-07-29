@@ -27,7 +27,6 @@ import { NotificationsModule } from './notifications/notifications.module';
 import { SubscriptionsModule } from './subscriptions/subscriptions.module';
 import { AnalyticsModule } from './analytics/analytics.module';
 import { ViewsModule } from './views/views.module';
-import { FollowsModule } from './follows/follows.module';
 import { FavoritesModule } from './favorites/favorites.module';
 import { SupportModule } from './support/support.module';
 import { AuthModule } from './auth/auth.module';
@@ -134,7 +133,6 @@ import { MetricsModule } from './metrics/metrics.module';
     SubscriptionsModule,
     AnalyticsModule,
     ViewsModule,
-    FollowsModule,
     FavoritesModule,
     SupportModule,
     FilesModule,

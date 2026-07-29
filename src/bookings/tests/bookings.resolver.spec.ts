@@ -1,6 +1,7 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { BookingsResolver } from '../resolvers/bookings.resolver';
 import { BookingsService } from '../services/bookings.service';
+import { ProSubscriptionGuard } from '../../auth/guards/pro-subscription.guard';
 import { BookingStatus } from '../../utils/enums';
 import { CreateBookingInput } from '../dto/create-booking.input';
 import { UpdateBookingInput } from '../dto/update-booking.input';
@@ -34,7 +35,11 @@ describe('BookingsResolver', () => {
         BookingsResolver,
         { provide: BookingsService, useValue: mockBookingsService },
       ],
-    }).compile();
+    })
+      // El guard Pro exige DataSource; aquí solo se prueba el resolver.
+      .overrideGuard(ProSubscriptionGuard)
+      .useValue({ canActivate: () => true })
+      .compile();
 
     resolver = module.get<BookingsResolver>(BookingsResolver);
     service = module.get<BookingsService>(BookingsService);

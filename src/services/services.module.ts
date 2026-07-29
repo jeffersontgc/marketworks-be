@@ -22,7 +22,7 @@ import { NotificationsModule } from '../notifications/notifications.module';
       WorkAttribute,
     ]),
     UsersModule,
-    // Cola 'notifications' para el fan-out a seguidores (promos / servicio nuevo).
+    // Cola 'notifications' para el fan-out de promos a favoritos.
     NotificationsModule,
   ],
   providers: [ServicesService, ServicesResolver],

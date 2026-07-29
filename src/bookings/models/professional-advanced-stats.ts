@@ -57,7 +57,4 @@ export class ProfessionalAdvancedStats {
   @Field(() => Int)
   favoritesCount: number;
 
-  /** Seguidores actuales del profesional. */
-  @Field(() => Int)
-  followersCount: number;
 }

@@ -23,9 +23,4 @@ export class UpdateNotificationSettingsInput {
   @IsBoolean()
   @Field(() => Boolean, { nullable: true })
   allowPromos?: boolean;
-
-  @IsOptional()
-  @IsBoolean()
-  @Field(() => Boolean, { nullable: true })
-  allowFollows?: boolean;
 }

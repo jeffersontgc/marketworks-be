@@ -199,14 +199,25 @@ Valores concretos que un servicio asigna a los atributos de su oficio. Único po
 
 ---
 
+### `support_tickets`
+
+Solicitudes de soporte de clientes y profesionales. `is_pro` se congela al crear (prioridad de cola: `is_pro DESC, created_at ASC`). Guarda `assigned_to_id` (agente), `conversation_id` (chat SUPPORT), `first_response_at`, `resolved_at` y `rating` (1–5, cierra el ticket). Enums: `support_ticket_status` (OPEN/IN_PROGRESS/RESOLVED/CLOSED) y `support_ticket_category` (PAYMENTS/ACCOUNT/BOOKINGS/VERIFICATION/OTHER).
+
+### `support_faqs`
+
+Preguntas frecuentes de la pantalla Soporte del app: `question`, `answer`, `audience` (`faq_audience`: ALL/CLIENT/PROFESSIONAL), `sort_order`, `is_active`. CRUD desde el console.
+
+> Nota: `conversations.booking_id` es **nullable** y la columna `type` (`conversation_type`: SERVICE/SUPPORT) distingue los chats de soporte. Las conversaciones de soporte se conservan como respaldo permanente.
+
 ## Enums de PostgreSQL
 
-Además de los enums de base (`ban_status`, `booking_status`, `user_role`, `verification_status`, etc.), el motor de atributos y horarios agrega:
+Además de los enums de base (`ban_status`, `booking_status`, `user_role` — incluye `SUPPORT` —, `verification_status`, etc.), el motor de atributos y horarios agrega:
 
 | Enum | Valores |
 |---|---|
 | `work_attributes_type_enum` (`WorkAttributeType`) | `SINGLE_SELECT`, `MULTI_SELECT`, `BOOLEAN`, `NUMBER`, `TEXT` |
 | `service_schedules_day_of_week_enum` (`DayOfWeek`) | `MONDAY`, `TUESDAY`, `WEDNESDAY`, `THURSDAY`, `FRIDAY`, `SATURDAY`, `SUNDAY` |
+| `support_ticket_status` / `support_ticket_category` / `faq_audience` / `conversation_type` | Sistema de soporte (ver arriba) |
 
 ---
 

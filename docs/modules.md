@@ -159,6 +159,39 @@ PENDING → ACCEPTED → ON_THE_WAY → IN_PROGRESS → COMPLETED
 - `REVIEW` — Nueva reseña recibida
 - `SERVICE_NEW` — Nuevo servicio disponible en la zona
 - `BOOKING` — Evento de reserva (creación / cambio de estado)
+- `PROMO` — Promoción de un servicio guardado en favoritos
+- `SYSTEM` — Avisos del sistema (suscripción, hitos, verificación, soporte)
+
+Los fan-outs masivos y recordatorios diferidos corren en BullMQ (`processors/notifications-fanout.processor.ts`, cola `notifications`, lotes de 500/BD y 100/push).
+
+---
+
+## SupportModule `src/support/`
+
+**Responsabilidad**: Soporte al cliente — tickets con prioridad Pro, FAQs editables y chat de soporte (conversación sin reserva).
+
+### Componentes
+
+| Archivo | Tipo | Descripción |
+|---|---|---|
+| `services/support.service.ts` | Service | createTicket (congela `isPro` vía SQL a suscripciones y notifica a los agentes), myTickets, rateTicket (1–5, cierra), listTickets (**Pro primero, luego el más antiguo**), assignTicket, replyTicket (crea/reusa la conversación SUPPORT y marca `firstResponseAt` con `NOW()` de la BD), resolveTicket (notifica y pide calificar), updateStatus (timeline), listAgents/createAgent/setAgentStatus (suspensión = `banType PERMANENT`), metrics, CRUD de FAQs |
+| `resolvers/support.resolver.ts` | Resolver | Usuario: `createSupportTicket`, `mySupportTickets`, `rateSupportTicket`, `supportFaqs` (pública). Agente (`SupportRoleGuard`): `supportTickets`, `supportTicket`, `assignSupportTicket`, `replySupportTicket`, `resolveSupportTicket`, `updateSupportTicketStatus`, `supportMetrics`, `allSupportFaqs` + CRUD FAQs. Admin (`AdminRoleGuard`): `supportAgents`, `createSupportAgent`, `setSupportAgentStatus` |
+| `entities/support-ticket.entity.ts` | Entity | Ticket: título, motivo, categoría, estado, `is_pro` congelado, agente asignado, conversación, `first_response_at`, `resolved_at`, rating |
+| `entities/support-faq.entity.ts` | Entity | FAQ: pregunta, respuesta, audiencia (ALL/CLIENT/PROFESSIONAL), orden, activa |
+
+### Guards relacionados (en `src/auth/guards/`)
+- `support-role.guard.ts` — rol SUPPORT o ADMIN.
+- `admin-role.guard.ts` — solo ADMIN (CRUD de agentes).
+
+### Dependencias externas
+- `ConversationsModule` (chat de soporte reusa `sendMessage`; `conversations.booking_id` es nullable y `type` distingue SERVICE/SUPPORT)
+- `NotificationsModule` (avisos al usuario y a los agentes)
+- `TypeOrmModule` → `SupportTicket`, `SupportFaq`, `User`, `Role`, `Conversation`
+
+### Frontends que lo consumen
+- App móvil: pantalla "Soporte" del perfil (ambos roles).
+- `marketworks-fe/apps/support` (puerto 3003): panel de agentes (rol SUPPORT).
+- `marketworks-fe/apps/console` (puerto 3002): tickets globales + métricas, CRUD de agentes y FAQs (rol ADMIN).
 
 ---
 

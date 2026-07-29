@@ -530,7 +530,7 @@ export class ServicesService {
   }
 
   /**
-   * Encola el fan-out de promoción a seguidores si corresponde. Idempotente:
+   * Encola el fan-out de promoción a los favoritos si corresponde. Idempotente:
    * solo notifica si la promo está habilitada/vigente y aún no se notificó esa
    * promo (promo_notified_at nulo o anterior al inicio de la nueva promo, para
    * no reenviar cuando el pro apaga/enciende la misma promo). Devuelve true si
@@ -552,7 +552,7 @@ export class ServicesService {
     }
 
     await this.notificationsQueue.add(
-      'promo-followers',
+      'promo-favoriters',
       { professionalId: svc.professionalId, serviceId: svc.id },
       // jobId único por promo → dedupe también a nivel de cola.
       { jobId: `promo-${svc.id}-${startMs}` },
@@ -562,17 +562,6 @@ export class ServicesService {
       { promoNotifiedAt: new Date() },
     );
     return true;
-  }
-
-  /** Encola el aviso de servicio nuevo a los seguidores del profesional. */
-  private async enqueueNewServiceFanout(serviceId: number): Promise<void> {
-    const svc = await this.serviceRepo.findOne({ where: { id: serviceId } });
-    if (!svc || !svc.isActive) return;
-    await this.notificationsQueue.add(
-      'new-service-followers',
-      { professionalId: svc.professionalId, serviceId: svc.id },
-      { jobId: `newsvc-${svc.id}` },
-    );
   }
 
   async create(args: CreateServiceInput): Promise<SuccessResponse> {
@@ -617,10 +606,8 @@ export class ServicesService {
     }
     this.eventEmitter.emit('service.created', { uuid: saved.uuid });
 
-    // Fan-out a seguidores (async, por lotes en la cola). Si el servicio nace
-    // con promo, la notificación de promo tiene prioridad (evita duplicar).
-    const promoQueued = await this.maybeEnqueuePromoFanout(saved.id);
-    if (!promoQueued) await this.enqueueNewServiceFanout(saved.id);
+    // Si el servicio nace con promo, encola el fan-out a favoritos (async).
+    await this.maybeEnqueuePromoFanout(saved.id);
 
     return { status: 'ok', uuid: saved.uuid };
   }
@@ -662,7 +649,7 @@ export class ServicesService {
     }
     this.eventEmitter.emit('service.updated', { uuid });
 
-    // Si con esta edición se activó una promo nueva, notifica a los seguidores.
+    // Si con esta edición se activó una promo nueva, notifica a los favoritos.
     await this.maybeEnqueuePromoFanout(service.id);
 
     return { status: 'ok', uuid };

@@ -118,11 +118,6 @@ export class User {
   @Field(() => City, { nullable: true })
   city?: Relation<City>;
 
-  /** Contador desnormalizado de seguidores (solo aplica a profesionales). */
-  @Column({ name: 'followers_count', type: 'integer', default: 0 })
-  @Field(() => Int)
-  followersCount: number;
-
   /** Token de Expo Push para notificaciones push (por dispositivo/última sesión). */
   @Column({ name: 'expo_push_token', type: 'varchar', length: 255, nullable: true })
   @HideField()

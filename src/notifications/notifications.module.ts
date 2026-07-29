@@ -12,7 +12,7 @@ import { BookingStatusListener } from './listeners/booking-status.listener';
 import { SubscriptionListener } from './listeners/subscription.listener';
 import { VerificationListener } from './listeners/verification.listener';
 import { PushService } from './push/push.service';
-import { FollowersFanoutProcessor } from './processors/followers-fanout.processor';
+import { NotificationsFanoutProcessor } from './processors/notifications-fanout.processor';
 import { UsersModule } from '../users/users.module';
 
 @Module({
@@ -37,7 +37,7 @@ import { UsersModule } from '../users/users.module';
     SubscriptionListener,
     VerificationListener,
     PushService,
-    FollowersFanoutProcessor,
+    NotificationsFanoutProcessor,
   ],
   exports: [TypeOrmModule, NotificationsService, PushService, BullModule],
 })

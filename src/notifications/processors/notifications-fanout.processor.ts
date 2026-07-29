@@ -5,7 +5,6 @@ import { Repository } from 'typeorm';
 import { Job } from 'bullmq';
 
 import { Notification } from '../entities/notification.entity';
-import { User } from '../../users/entities/user.entity';
 import { Service } from '../../services/entities/service.entity';
 import { Booking } from '../../bookings/entities/booking.entity';
 import { Subscription } from '../../subscriptions/entities/subscription.entity';
@@ -38,19 +37,18 @@ const DB_BATCH = 500;
 const NI_TZ = 'America/Managua';
 
 /**
- * Procesa el fan-out de notificaciones a los seguidores de un profesional POR
- * LOTES: pagina seguidores (keyset por id), inserta las notificaciones in-app en
- * bloque y envía los push del lote. Corre en background (BullMQ), con reintentos.
+ * Procesa en background (BullMQ) las notificaciones diferidas o masivas:
+ * promos a quienes guardaron el servicio en favoritos (fan-out POR LOTES:
+ * keyset por id, insert en bloque, push por lote) y los recordatorios de
+ * reservas/suscripción. Con reintentos.
  */
 @Processor('notifications')
-export class FollowersFanoutProcessor extends WorkerHost {
-  private readonly logger = new Logger(FollowersFanoutProcessor.name);
+export class NotificationsFanoutProcessor extends WorkerHost {
+  private readonly logger = new Logger(NotificationsFanoutProcessor.name);
 
   constructor(
     @InjectRepository(Notification)
     private readonly notifRepo: Repository<Notification>,
-    @InjectRepository(User)
-    private readonly userRepo: Repository<User>,
     @InjectRepository(Service)
     private readonly serviceRepo: Repository<Service>,
     @InjectRepository(Booking)
@@ -65,29 +63,8 @@ export class FollowersFanoutProcessor extends WorkerHost {
 
   async process(job: Job<FanoutJob | BookingJob>): Promise<void> {
     switch (job.name) {
-      case 'promo-followers': {
-        const data = job.data as FanoutJob;
-        await this.fanout(data, {
-          type: NotificationType.PROMO,
-          prefColumn: 'allow_promos',
-          copy: (proName, svc) => ({
-            title: `${proName} lanzó una promoción 🔥`,
-            body: this.promoBody(svc),
-          }),
-        });
-        // También a quienes GUARDARON el servicio (sin duplicar seguidores).
-        await this.promoFavoritersFanout(data);
-        return;
-      }
-      case 'new-service-followers':
-        return this.fanout(job.data as FanoutJob, {
-          type: NotificationType.SERVICE_NEW,
-          prefColumn: 'allow_services',
-          copy: (proName, svc) => ({
-            title: `${proName} publicó un servicio nuevo`,
-            body: this.newServiceBody(svc),
-          }),
-        });
+      case 'promo-favoriters':
+        return this.promoFavoritersFanout(job.data as FanoutJob);
       case 'pending-nudge':
         return this.pendingNudge(job.data as BookingJob);
       case 'booking-reminder':
@@ -102,9 +79,9 @@ export class FollowersFanoutProcessor extends WorkerHost {
   }
 
   /**
-   * Promo → usuarios que GUARDARON el servicio en favoritos. Mismo esquema por
-   * lotes que el fan-out de seguidores; excluye a quienes ya siguen al pro
-   * (esos ya recibieron la notificación de seguidores) y respeta allow_promos.
+   * Promo → usuarios que GUARDARON el servicio en favoritos, por lotes
+   * (pagina por keyset f.id, inserta in-app en bloque y envía los push del
+   * lote). Respeta la preferencia allow_promos.
    */
   private async promoFavoritersFanout(data: FanoutJob): Promise<void> {
     const svc = await this.serviceRepo.findOne({
@@ -128,14 +105,9 @@ export class FollowersFanoutProcessor extends WorkerHost {
             WHERE f.service_id = $1
               AND f.id > $2
               AND COALESCE(s.allow_promos, true) = true
-              AND NOT EXISTS (
-                SELECT 1 FROM user_follows uf
-                 WHERE uf.follower_id = f.user_id
-                   AND uf.professional_id = $3
-              )
             ORDER BY f.id ASC
-            LIMIT $4`,
-          [svc.id, lastId, Number(data.professionalId), DB_BATCH],
+            LIMIT $3`,
+          [svc.id, lastId, DB_BATCH],
         );
       if (rows.length === 0) break;
 
@@ -306,82 +278,5 @@ export class FollowersFanoutProcessor extends WorkerHost {
       parts.push(`válida hasta el ${until}`);
     }
     return parts.join(' · ');
-  }
-
-  /** Cuerpo de la notificación de servicio nuevo: título y precio de partida. */
-  private newServiceBody(svc: Service): string {
-    if (svc.basePrice != null) {
-      return `${svc.title} · desde ${this.cordoba(svc.basePrice)}`;
-    }
-    return `${svc.title} · precio a convenir`;
-  }
-
-  private async fanout(
-    data: FanoutJob,
-    opts: {
-      type: NotificationType;
-      prefColumn: 'allow_promos' | 'allow_services';
-      copy: (proName: string, svc: Service) => { title: string; body: string };
-    },
-  ): Promise<void> {
-    const pro = await this.userRepo.findOne({
-      where: { id: Number(data.professionalId) },
-    });
-    const svc = await this.serviceRepo.findOne({
-      where: { id: Number(data.serviceId) },
-    });
-    if (!pro || !svc) return;
-
-    const proName = `${pro.firstname} ${pro.lastname}`.trim();
-    const { title, body: description } = opts.copy(proName, svc);
-
-    let lastId = 0;
-    let total = 0;
-    // Pagina seguidores por keyset (uf.id) respetando la preferencia del
-    // seguidor; `prefColumn` es un valor interno controlado (no input).
-    // eslint-disable-next-line no-constant-condition
-    while (true) {
-      const rows: { uf_id: string; follower_id: string; token: string | null }[] =
-        await this.notifRepo.query(
-          `SELECT uf.id AS uf_id, uf.follower_id AS follower_id, u.expo_push_token AS token
-             FROM user_follows uf
-             JOIN users u ON u.id = uf.follower_id
-             LEFT JOIN user_notification_settings s ON s.user_id = uf.follower_id
-            WHERE uf.professional_id = $1
-              AND uf.id > $2
-              AND COALESCE(s.${opts.prefColumn}, true) = true
-            ORDER BY uf.id ASC
-            LIMIT $3`,
-          [Number(data.professionalId), lastId, DB_BATCH],
-        );
-      if (rows.length === 0) break;
-
-      const notifications = rows.map((r) =>
-        this.notifRepo.create({
-          userId: Number(r.follower_id),
-          type: opts.type,
-          title,
-          description,
-          redirectUuid: svc.uuid,
-          isRead: false,
-        }),
-      );
-      await this.notifRepo.insert(notifications);
-
-      await this.pushService.sendToTokens(
-        rows.map((r) => r.token),
-        title,
-        description,
-        { type: opts.type, serviceUuid: svc.uuid },
-      );
-
-      total += rows.length;
-      lastId = Number(rows[rows.length - 1].uf_id);
-      if (rows.length < DB_BATCH) break;
-    }
-
-    this.logger.log(
-      `Fan-out ${opts.type} servicio=${svc.uuid} → ${total} seguidores notificados`,
-    );
   }
 }

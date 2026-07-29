@@ -48,7 +48,6 @@ type UserNotificationSetting {
   allowReviews: Boolean!
   allowServices: Boolean!
   allowPromos: Boolean!
-  allowFollows: Boolean!
   createdAt: DateTime!
   updatedAt: DateTime!
 }
@@ -266,7 +265,6 @@ enum NotificationType {
   REVIEW
   SERVICE_NEW
   BOOKING
-  FOLLOW
   PROMO
   SYSTEM
 }
@@ -329,7 +327,6 @@ type User {
   authProvider: String!
   pictureProfile: String
   city: City
-  followersCount: Int!
   municipality: Municipality
   latitude: Float
   longitude: Float
@@ -456,7 +453,6 @@ type ProfessionalAdvancedStats {
   repeatClientRate: Int!
   serviceBreakdown: [ServicePerformance!]!
   favoritesCount: Int!
-  followersCount: Int!
 }
 
 type ConversationsPaginated {
@@ -628,41 +624,6 @@ type ViewersPaginated {
   lastPage: Int
 }
 
-type FollowerRow {
-  uuid: String!
-  firstname: String!
-  lastname: String!
-  pictureProfile: String
-  cityName: String
-  followedAt: DateTime!
-}
-
-type FollowersPaginated {
-  data: [FollowerRow!]!
-  total: Int!
-  currentPage: Int
-  nextPage: Int
-}
-
-type FollowingRow {
-  uuid: String!
-  professionalUuid: String!
-  firstname: String!
-  lastname: String!
-  pictureProfile: String
-  isVerified: Boolean!
-  profession: String
-  cityName: String
-  followedAt: DateTime!
-}
-
-type FollowingPaginated {
-  data: [FollowingRow!]!
-  total: Int!
-  currentPage: Int
-  nextPage: Int
-}
-
 type FavoriteUuids {
   serviceUuids: [String!]!
   professionalUuids: [String!]!
@@ -811,9 +772,6 @@ type Query {
   professionalMonthlyTrend(professionalUuid: String!): [AnalyticsProfessionalMonthly!]!
   professionalViewSummary(professionalUuid: String!): ProfessionalViewSummary!
   viewers(professionalUuid: String, serviceUuid: String, page: Int! = 1, take: Int! = 10): ViewersPaginated!
-  isFollowing(followerUuid: String!, professionalUuid: String!): Boolean!
-  followers(professionalUuid: String!, page: Int = 1, take: Int = 10): FollowersPaginated!
-  following(followerUuid: String!, page: Int = 1, take: Int = 10): FollowingPaginated!
   myFavoriteUuids(userUuid: String!): FavoriteUuids!
   myFavoriteServices(userUuid: String!, page: Int = 1, take: Int = 10): ServicesPaginated!
   myFavoriteProfessionals(userUuid: String!, page: Int = 1, take: Int = 10): FavoriteProfessionalsPaginated!
@@ -893,8 +851,6 @@ type Mutation {
   createCheckoutSession(input: CheckoutSessionInput!): StripeSessionResponse!
   createCustomerPortal: StripeSessionResponse!
   registerView(input: RegisterViewInput!): SuccessResponse!
-  followProfessional(followerUuid: String!, professionalUuid: String!): SuccessResponse!
-  unfollowProfessional(followerUuid: String!, professionalUuid: String!): SuccessResponse!
   toggleServiceFavorite(userUuid: String!, serviceUuid: String!): SuccessResponse!
   toggleProfessionalFavorite(userUuid: String!, professionalUuid: String!): SuccessResponse!
   createSupportTicket(input: CreateSupportTicketInput!): SuccessResponse!
@@ -955,7 +911,6 @@ input UpdateNotificationSettingsInput {
   allowReviews: Boolean
   allowServices: Boolean
   allowPromos: Boolean
-  allowFollows: Boolean
 }
 
 input CreateUserDocInput {

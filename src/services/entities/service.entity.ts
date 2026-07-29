@@ -84,7 +84,7 @@ export class Service {
   @Field(() => Date, { nullable: true })
   promoEndAt?: Date;
 
-  /** Marca de cuándo se notificó por última vez esta promo a los seguidores
+  /** Marca de cuándo se notificó por última vez esta promo a los favoritos
    *  (idempotencia: evita reenviar si el pro apaga/enciende la promo). */
   @Column({ name: 'promo_notified_at', type: 'timestamp', nullable: true })
   @HideField()
