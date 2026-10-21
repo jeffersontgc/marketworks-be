@@ -226,6 +226,10 @@ mutation UpdateService($input: UpdateServiceInput!) { updateService(input: $inpu
 mutation { removeService(uuid: "...") { status } }
 ```
 
+**Orden y conteo de `services`**: los servicios de profesionales con suscripción activa (`active`/`trialing`) van primero sobre **todo** el resultado (no por página); dentro de cada grupo, más recientes primero. `total` cuenta servicios; `professionalsTotal` cuenta profesionales distintos entre todos los resultados (la app muestra una card por profesional). `professionalsTotal` es nulo en `promoServices` y `myFavoriteServices`.
+
+`contactProfessional` devuelve `ContactProfessionalResponse` (`status`, `uuid` de la conversación y `isExistingConversation`: `true` si se reutilizó una conversación abierta en vez de crear una solicitud nueva).
+
 **Inputs de filtro facetado**:
 - `ServiceAttributeFilterInput`: `{ key: String!, values: [String!]! }`
 - `ServiceAttributeNumericFilterInput`: `{ key: String!, min: Float, max: Float }`

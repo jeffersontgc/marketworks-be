@@ -20,4 +20,11 @@ export class ServicesPaginated {
 
   @Field(() => Int, { nullable: true })
   lastPage: number | null;
+
+  /**
+   * Profesionales distintos entre TODOS los resultados (no solo la página).
+   * Lo llena la búsqueda `services`; las demás listas lo dejan nulo.
+   */
+  @Field(() => Int, { nullable: true })
+  professionalsTotal?: number | null;
 }

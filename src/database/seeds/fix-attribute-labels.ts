@@ -41,9 +41,9 @@ const FIXES: [string, string][] = [
 ];
 
 const fixLabel = (label: string): string => {
-  let out = label;
-  for (const [from, to] of FIXES) out = out.split(from).join(to);
-  return out;
+  let fixedLabel = label;
+  for (const [from, to] of FIXES) fixedLabel = fixedLabel.split(from).join(to);
+  return fixedLabel;
 };
 
 async function run() {

@@ -63,20 +63,22 @@ export class SubscriptionListener {
   @OnEvent('subscription.updated')
   async scheduleRenewalReminder(payload: { uuid: string }): Promise<void> {
     if (!payload?.uuid) return;
-    const sub = await this.subRepo.findOne({ where: { uuid: payload.uuid } });
-    if (!sub?.currentPeriodEnd) return;
+    const subscription = await this.subRepo.findOne({
+      where: { uuid: payload.uuid },
+    });
+    if (!subscription?.currentPeriodEnd) return;
 
-    const endMs = new Date(sub.currentPeriodEnd).getTime();
+    const endMs = new Date(subscription.currentPeriodEnd).getTime();
     let remindAt = endMs - 3 * DAY_MS;
     if (remindAt <= Date.now()) remindAt = endMs - 1 * DAY_MS;
     if (remindAt <= Date.now()) return; // período demasiado próximo/pasado
 
     await this.notificationsQueue.add(
       'subscription-renewal-reminder',
-      { subscriptionUuid: sub.uuid, expectedEndMs: endMs },
+      { subscriptionUuid: subscription.uuid, expectedEndMs: endMs },
       {
         delay: remindAt - Date.now(),
-        jobId: `sub-renew-${sub.uuid}-${endMs}`,
+        jobId: `sub-renew-${subscription.uuid}-${endMs}`,
       },
     );
   }

@@ -311,14 +311,15 @@ export class UsersService {
     const relations = { city: true, workType: true, role: true } as const;
 
     // 1. Ranking por reseñas (solo quienes tienen reseñas son profesionales).
-    const rows: { professional_id: string }[] = await this.userRepo.manager.query(
-      `SELECT professional_id
+    const rows: { professional_id: string }[] =
+      await this.userRepo.manager.query(
+        `SELECT professional_id
          FROM reviews WHERE "deletedAt" IS NULL
         GROUP BY professional_id
         ORDER BY AVG(rating) DESC, COUNT(*) DESC
         LIMIT $1`,
-      [limit],
-    );
+        [limit],
+      );
     const rankedIds = rows.map((r) => Number(r.professional_id));
 
     let pros: User[] = [];
@@ -375,10 +376,10 @@ export class UsersService {
          FROM reviews WHERE professional_id = $1 AND "deletedAt" IS NULL`,
         [userId],
       );
-    const r = rows?.[0] ?? { avg: 0, count: 0 };
+    const summary = rows?.[0] ?? { avg: 0, count: 0 };
     return {
-      avgRating: Math.round(Number(r.avg) * 10) / 10,
-      reviewsCount: Number(r.count),
+      avgRating: Math.round(Number(summary.avg) * 10) / 10,
+      reviewsCount: Number(summary.count),
     };
   }
 

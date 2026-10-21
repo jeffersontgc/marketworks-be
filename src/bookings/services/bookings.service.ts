@@ -109,30 +109,30 @@ export class BookingsService {
       where: { uuid: professionalUuid },
     });
     if (!user) return { acceptanceRate: 0, pendingReplyCount: 0 };
-    const proId = user.id;
+    const professionalId = user.id;
 
-    const bk = await this.bookingRepo.query(
+    const bookingCounts = await this.bookingRepo.query(
       `SELECT
          COUNT(*) FILTER (WHERE status <> $2) AS decided,
          COUNT(*) FILTER (WHERE status = $3) AS cancelled
        FROM bookings
        WHERE professional_id = $1 AND "deletedAt" IS NULL`,
-      [proId, BookingStatus.PENDING, BookingStatus.CANCELLED],
+      [professionalId, BookingStatus.PENDING, BookingStatus.CANCELLED],
     );
-    const decided = Number(bk[0]?.decided ?? 0);
-    const cancelled = Number(bk[0]?.cancelled ?? 0);
+    const decided = Number(bookingCounts[0]?.decided ?? 0);
+    const cancelled = Number(bookingCounts[0]?.cancelled ?? 0);
     const acceptanceRate =
       decided > 0 ? Math.round(((decided - cancelled) / decided) * 100) : 0;
 
-    const rv = await this.reviewRepo.query(
-      `SELECT COUNT(*) AS c
+    const unansweredReviews = await this.reviewRepo.query(
+      `SELECT COUNT(*) AS total
          FROM reviews
         WHERE professional_id = $1
           AND "deletedAt" IS NULL
           AND (reply_text IS NULL OR reply_text = '')`,
-      [proId],
+      [professionalId],
     );
-    const pendingReplyCount = Number(rv[0]?.c ?? 0);
+    const pendingReplyCount = Number(unansweredReviews[0]?.total ?? 0);
 
     return { acceptanceRate, pendingReplyCount };
   }
@@ -186,9 +186,7 @@ export class BookingsService {
       [proId, BookingStatus.COMPLETED],
     );
     const totalClientsCount = clientRows.length;
-    const repeatClientsCount = clientRows.filter(
-      (r) => Number(r.c) > 1,
-    ).length;
+    const repeatClientsCount = clientRows.filter((r) => Number(r.c) > 1).length;
     const repeatClientRate =
       totalClientsCount > 0
         ? Math.round((repeatClientsCount / totalClientsCount) * 100)
@@ -258,8 +256,13 @@ export class BookingsService {
   }
 
   async create(args: CreateBookingInput): Promise<SuccessResponse> {
-    const { clientUuid, professionalUuid, serviceUuid, scheduledDate, ...rest } =
-      args;
+    const {
+      clientUuid,
+      professionalUuid,
+      serviceUuid,
+      scheduledDate,
+      ...rest
+    } = args;
 
     const client = await this.userRepo.findOne({ where: { uuid: clientUuid } });
     if (!client) throw new NotFoundException(`Cliente ${clientUuid} no existe`);
@@ -283,8 +286,7 @@ export class BookingsService {
       ...rest,
       // title/description son obligatorios; se toman del servicio si existe.
       title: service?.title ?? 'Solicitud de servicio',
-      description:
-        service?.description ?? 'Solicitud de contacto del cliente.',
+      description: service?.description ?? 'Solicitud de contacto del cliente.',
       scheduledAt: scheduledDate,
       uuid: uuidv4(),
       client,

@@ -19,7 +19,13 @@ import { CreateConversationInput } from '../dto/create-conversation.input';
 import { CreateMessageInput } from '../dto/create-message.input';
 import { FetchConversationsArgs } from '../dto/fetch-conversations.args';
 import { SuccessResponse } from '../../utils/models/success';
-import { MessageType, OfferStatus, BookingStatus, NotificationType } from '../../utils/enums';
+import { ContactProfessionalResponse } from '../models/contact-professional.response';
+import {
+  MessageType,
+  OfferStatus,
+  BookingStatus,
+  NotificationType,
+} from '../../utils/enums';
 import { NotificationsService } from '../../notifications/services/notifications.service';
 
 @Injectable()
@@ -54,12 +60,13 @@ export class ConversationsService {
     serviceUuid: string,
     scheduledDate?: string,
     addressUuid?: string,
-  ): Promise<SuccessResponse> {
+  ): Promise<ContactProfessionalResponse> {
     const service = await this.serviceRepo.findOne({
       where: { uuid: serviceUuid },
       relations: { professional: true },
     });
-    if (!service) throw new NotFoundException(`Servicio ${serviceUuid} no existe`);
+    if (!service)
+      throw new NotFoundException(`Servicio ${serviceUuid} no existe`);
     const professional = service.professional;
     if (!professional)
       throw new NotFoundException('El servicio no tiene profesional asignado');
@@ -70,30 +77,40 @@ export class ConversationsService {
       throw new ForbiddenException('No podés contactarte a vos mismo.');
 
     // Dedup: conversación abierta con ese profesional por ese servicio.
-    const existing = await this.conversationRepo
-      .createQueryBuilder('c')
-      .innerJoin('c.booking', 'b')
-      .where('c.client_id = :cid', { cid: client.id })
-      .andWhere('c.professional_id = :pid', { pid: professional.id })
-      .andWhere('c.is_closed = false')
-      .andWhere('b.service_id = :sid', { sid: service.id })
-      .orderBy('c.createdAt', 'DESC')
+    const existingConversation = await this.conversationRepo
+      .createQueryBuilder('conversation')
+      .innerJoin('conversation.booking', 'booking')
+      .where('conversation.client_id = :clientId', { clientId: client.id })
+      .andWhere('conversation.professional_id = :professionalId', {
+        professionalId: professional.id,
+      })
+      .andWhere('conversation.is_closed = false')
+      .andWhere('booking.service_id = :serviceId', { serviceId: service.id })
+      .orderBy('conversation.createdAt', 'DESC')
       .getOne();
-    if (existing) return { status: 'ok', uuid: existing.uuid };
+    if (existingConversation) {
+      return {
+        status: 'ok',
+        uuid: existingConversation.uuid,
+        isExistingConversation: true,
+      };
+    }
 
     // Dirección elegida por el cliente (obligatoria para ubicar el trabajo).
     let address: string | undefined;
     let latitude: number | undefined;
     let longitude: number | undefined;
     if (addressUuid) {
-      const addr = await this.addressRepo.findOne({
+      const savedAddress = await this.addressRepo.findOne({
         where: { uuid: addressUuid, userId: client.id },
       });
-      if (addr) {
+      if (savedAddress) {
         address =
-          [addr.label, addr.reference].filter(Boolean).join(' — ') || undefined;
-        latitude = addr.latitude;
-        longitude = addr.longitude;
+          [savedAddress.label, savedAddress.reference]
+            .filter(Boolean)
+            .join(' — ') || undefined;
+        latitude = savedAddress.latitude;
+        longitude = savedAddress.longitude;
       }
     }
 
@@ -107,7 +124,8 @@ export class ConversationsService {
         professional,
         service,
         title: service.title,
-        description: service.description ?? 'Solicitud de contacto del cliente.',
+        description:
+          service.description ?? 'Solicitud de contacto del cliente.',
         scheduledAt,
         address,
         latitude,
@@ -127,7 +145,11 @@ export class ConversationsService {
       }),
     );
     this.eventEmitter.emit('conversation.created', { uuid: conversation.uuid });
-    return { status: 'ok', uuid: conversation.uuid };
+    return {
+      status: 'ok',
+      uuid: conversation.uuid,
+      isExistingConversation: false,
+    };
   }
 
   async findAll(args: FetchConversationsArgs) {
@@ -250,8 +272,14 @@ export class ConversationsService {
   }
 
   async sendMessage(args: CreateMessageInput): Promise<Message> {
-    const { conversationUuid, senderUuid, files, messageType, content, offerAmount } =
-      args;
+    const {
+      conversationUuid,
+      senderUuid,
+      files,
+      messageType,
+      content,
+      offerAmount,
+    } = args;
 
     const conversation = await this.conversationRepo.findOne({
       where: { uuid: conversationUuid },
@@ -399,7 +427,8 @@ export class ConversationsService {
       where: { uuid: messageUuid },
       relations: { conversation: { booking: true }, sender: true },
     });
-    if (!message) throw new NotFoundException(`Mensaje ${messageUuid} no existe`);
+    if (!message)
+      throw new NotFoundException(`Mensaje ${messageUuid} no existe`);
     if (message.type !== MessageType.OFFER)
       throw new NotFoundException('El mensaje no es una oferta');
 

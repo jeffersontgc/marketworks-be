@@ -31,41 +31,69 @@ interface AttrDef {
   dependsOnValue?: string;
 }
 
-const sel = (
+const singleSelectAttribute = (
   key: string,
   label: string,
   options: OptIn[],
-  x: Partial<AttrDef> = {},
-): AttrDef => ({ key, label, type: WorkAttributeType.SINGLE_SELECT, options, ...x });
+  overrides: Partial<AttrDef> = {},
+): AttrDef => ({
+  key,
+  label,
+  type: WorkAttributeType.SINGLE_SELECT,
+  options,
+  ...overrides,
+});
 
-const multi = (
+const multiSelectAttribute = (
   key: string,
   label: string,
   options: OptIn[],
-  x: Partial<AttrDef> = {},
-): AttrDef => ({ key, label, type: WorkAttributeType.MULTI_SELECT, options, ...x });
+  overrides: Partial<AttrDef> = {},
+): AttrDef => ({
+  key,
+  label,
+  type: WorkAttributeType.MULTI_SELECT,
+  options,
+  ...overrides,
+});
 
-const bool = (key: string, label: string, x: Partial<AttrDef> = {}): AttrDef => ({
+const booleanAttribute = (
+  key: string,
+  label: string,
+  overrides: Partial<AttrDef> = {},
+): AttrDef => ({
   key,
   label,
   type: WorkAttributeType.BOOLEAN,
-  ...x,
+  ...overrides,
 });
 
-const num = (
+const numericAttribute = (
   key: string,
   label: string,
   unit: string,
-  x: Partial<AttrDef> = {},
-): AttrDef => ({ key, label, type: WorkAttributeType.NUMBER, unit, ...x });
+  overrides: Partial<AttrDef> = {},
+): AttrDef => ({
+  key,
+  label,
+  type: WorkAttributeType.NUMBER,
+  unit,
+  ...overrides,
+});
 
 // ── Atributos comunes (a casi todos los oficios) ────────────────────────────
 const COMMON: AttrDef[] = [
-  num('experiencia_anios', 'Años de experiencia', 'años', { filterable: true }),
-  bool('a_domicilio', '¿Atiende a domicilio?'),
-  bool('emergencias', '¿Atiende emergencias?'),
-  bool('garantia', '¿Ofrece garantía del trabajo?'),
-  multi('formas_pago', 'Formas de pago', ['Efectivo', 'Transferencia', 'Tarjeta']),
+  numericAttribute('experiencia_anios', 'Años de experiencia', 'años', {
+    filterable: true,
+  }),
+  booleanAttribute('a_domicilio', '¿Atiende a domicilio?'),
+  booleanAttribute('emergencias', '¿Atiende emergencias?'),
+  booleanAttribute('garantia', '¿Ofrece garantía del trabajo?'),
+  multiSelectAttribute('formas_pago', 'Formas de pago', [
+    'Efectivo',
+    'Transferencia',
+    'Tarjeta',
+  ]),
 ];
 
 // Opciones reutilizables
@@ -88,12 +116,12 @@ const MARCAS_VEHICULO: OptIn[] = [
 const DEFS: Record<string, AttrDef[]> = {
   // ─── HOGAR Y REPARACIONES ──────────────────────────────────────────────────
   Electricista: [
-    multi('tipo_instalacion', 'Tipo de instalación', [
+    multiSelectAttribute('tipo_instalacion', 'Tipo de instalación', [
       'Residencial',
       'Comercial',
       'Industrial',
     ]),
-    multi('trabajos', '¿Qué trabajos realiza?', [
+    multiSelectAttribute('trabajos', '¿Qué trabajos realiza?', [
       'Instalaciones nuevas',
       'Reparaciones',
       'Cableado',
@@ -101,10 +129,10 @@ const DEFS: Record<string, AttrDef[]> = {
       'Iluminación',
       'Cámaras y redes',
     ]),
-    bool('certificado', '¿Es electricista certificado?'),
+    booleanAttribute('certificado', '¿Es electricista certificado?'),
   ],
   'Plomero / Fontanero': [
-    multi('trabajos', '¿Qué trabajos realiza?', [
+    multiSelectAttribute('trabajos', '¿Qué trabajos realiza?', [
       'Fugas',
       'Tuberías',
       'Inodoros y grifos',
@@ -112,24 +140,27 @@ const DEFS: Record<string, AttrDef[]> = {
       'Destape de drenajes',
       'Cisternas y bombas',
     ]),
-    multi('tipo', 'Tipo de servicio', ['Residencial', 'Comercial']),
+    multiSelectAttribute('tipo', 'Tipo de servicio', [
+      'Residencial',
+      'Comercial',
+    ]),
   ],
   Carpintero: [
-    multi('trabajos', '¿Qué trabajos realiza?', [
+    multiSelectAttribute('trabajos', '¿Qué trabajos realiza?', [
       'Muebles a medida',
       'Closets y cocinas',
       'Puertas',
       'Reparaciones',
       'Estructuras de madera',
     ]),
-    multi('material', 'Materiales que trabaja', [
+    multiSelectAttribute('material', 'Materiales que trabaja', [
       'Madera sólida',
       'MDF / melamina',
       'Plywood',
     ]),
   ],
   'Albañil / Constructor': [
-    multi('trabajos', '¿Qué trabajos realiza?', [
+    multiSelectAttribute('trabajos', '¿Qué trabajos realiza?', [
       'Muros',
       'Pisos y cerámica',
       'Cimientos',
@@ -137,16 +168,20 @@ const DEFS: Record<string, AttrDef[]> = {
       'Remodelaciones',
       'Techos',
     ]),
-    sel('escala', 'Escala de obra', ['Pequeña', 'Mediana', 'Grande']),
+    singleSelectAttribute('escala', 'Escala de obra', [
+      'Pequeña',
+      'Mediana',
+      'Grande',
+    ]),
   ],
   Pintor: [
-    multi('superficie', 'Superficies', [
+    multiSelectAttribute('superficie', 'Superficies', [
       'Interiores',
       'Exteriores',
       'Madera',
       'Metal',
     ]),
-    multi('trabajos', '¿Qué incluye el trabajo?', [
+    multiSelectAttribute('trabajos', '¿Qué incluye el trabajo?', [
       'Pintura',
       'Empaste y preparación',
       'Texturizado',
@@ -154,8 +189,12 @@ const DEFS: Record<string, AttrDef[]> = {
     ]),
   ],
   Soldador: [
-    multi('tipo_soldadura', 'Tipo de soldadura', ['Arco', 'MIG', 'TIG']),
-    multi('trabajos', '¿Qué fabrica o repara?', [
+    multiSelectAttribute('tipo_soldadura', 'Tipo de soldadura', [
+      'Arco',
+      'MIG',
+      'TIG',
+    ]),
+    multiSelectAttribute('trabajos', '¿Qué fabrica o repara?', [
       'Portones y verjas',
       'Estructuras metálicas',
       'Rejas',
@@ -163,22 +202,22 @@ const DEFS: Record<string, AttrDef[]> = {
     ]),
   ],
   Cerrajero: [
-    multi('trabajos', '¿Qué servicios ofrece?', [
+    multiSelectAttribute('trabajos', '¿Qué servicios ofrece?', [
       'Apertura de cerraduras',
       'Duplicado de llaves',
       'Cambio de cerraduras',
       'Cerraduras de seguridad',
     ]),
-    bool('atiende_autos', '¿Atiende cerrajería de autos?'),
+    booleanAttribute('atiende_autos', '¿Atiende cerrajería de autos?'),
   ],
   'Técnico de Aire Acondicionado': [
-    multi('trabajos', '¿Qué servicios ofrece?', [
+    multiSelectAttribute('trabajos', '¿Qué servicios ofrece?', [
       'Instalación',
       'Mantenimiento',
       'Recarga de gas',
       'Reparación',
     ]),
-    multi('tipo_equipo', 'Tipo de equipo', [
+    multiSelectAttribute('tipo_equipo', 'Tipo de equipo', [
       'Split',
       'Ventana',
       'Central',
@@ -186,7 +225,7 @@ const DEFS: Record<string, AttrDef[]> = {
     ]),
   ],
   Jardinero: [
-    multi('trabajos', '¿Qué servicios ofrece?', [
+    multiSelectAttribute('trabajos', '¿Qué servicios ofrece?', [
       'Poda',
       'Corte de césped',
       'Diseño y paisajismo',
@@ -195,7 +234,7 @@ const DEFS: Record<string, AttrDef[]> = {
     ]),
   ],
   'Técnico de Electrodomésticos': [
-    multi('equipos', '¿Qué equipos repara?', [
+    multiSelectAttribute('equipos', '¿Qué equipos repara?', [
       'Refrigeradora',
       'Lavadora',
       'Cocina',
@@ -203,10 +242,14 @@ const DEFS: Record<string, AttrDef[]> = {
       'Secadora',
       'Televisor',
     ]),
-    multi('trabajos', 'Servicios', ['Reparación', 'Mantenimiento', 'Instalación']),
+    multiSelectAttribute('trabajos', 'Servicios', [
+      'Reparación',
+      'Mantenimiento',
+      'Instalación',
+    ]),
   ],
   'Fumigador / Control de Plagas': [
-    multi('plagas', '¿Qué plagas controla?', [
+    multiSelectAttribute('plagas', '¿Qué plagas controla?', [
       'Cucarachas',
       'Roedores',
       'Termitas / comején',
@@ -214,20 +257,31 @@ const DEFS: Record<string, AttrDef[]> = {
       'Hormigas',
       'Chinches',
     ]),
-    sel('tipo_lugar', 'Tipo de lugar', ['Residencial', 'Comercial', 'Ambos']),
-    bool('productos_organicos', '¿Usa productos orgánicos / pet-friendly?'),
+    singleSelectAttribute('tipo_lugar', 'Tipo de lugar', [
+      'Residencial',
+      'Comercial',
+      'Ambos',
+    ]),
+    booleanAttribute(
+      'productos_organicos',
+      '¿Usa productos orgánicos / pet-friendly?',
+    ),
   ],
 
   // ─── TRANSPORTE Y AUTOMOTRIZ ────────────────────────────────────────────────
   'Mecánico Automotriz a Domicilio': [
-    multi('vehiculos', '¿Qué vehículos atiende?', ['Moto', 'Carro', 'Camión']),
-    sel(
+    multiSelectAttribute('vehiculos', '¿Qué vehículos atiende?', [
+      'Moto',
+      'Carro',
+      'Camión',
+    ]),
+    singleSelectAttribute(
       'cilindrada',
       'Cilindrada de motos',
       ['Baja cilindrada', 'Alta cilindrada', 'Ambas'],
       { dependsOnKey: 'vehiculos', dependsOnValue: 'Moto' },
     ),
-    multi('trabajos', '¿Qué trabajos realiza?', [
+    multiSelectAttribute('trabajos', '¿Qué trabajos realiza?', [
       'Mantenimiento general',
       'Frenos',
       'Motor',
@@ -235,94 +289,123 @@ const DEFS: Record<string, AttrDef[]> = {
       'Suspensión',
       'Diagnóstico / scanner',
     ]),
-    multi('marcas', 'Marcas en las que se especializa', MARCAS_VEHICULO),
-    multi('transmision', 'Transmisión', ['Mecánica', 'Automática']),
+    multiSelectAttribute(
+      'marcas',
+      'Marcas en las que se especializa',
+      MARCAS_VEHICULO,
+    ),
+    multiSelectAttribute('transmision', 'Transmisión', [
+      'Mecánica',
+      'Automática',
+    ]),
   ],
   'Servicio de Mudanzas y Acarreos': [
-    multi('tipo', 'Tipo de mudanza', ['Residencial', 'Oficina', 'Carga pesada']),
-    multi('incluye', '¿Qué incluye?', [
+    multiSelectAttribute('tipo', 'Tipo de mudanza', [
+      'Residencial',
+      'Oficina',
+      'Carga pesada',
+    ]),
+    multiSelectAttribute('incluye', '¿Qué incluye?', [
       'Embalaje',
       'Carga y descarga',
       'Transporte',
       'Desarme y armado de muebles',
     ]),
-    multi('vehiculo', 'Vehículo', ['Camión', 'Camioneta', 'Furgón']),
+    multiSelectAttribute('vehiculo', 'Vehículo', [
+      'Camión',
+      'Camioneta',
+      'Furgón',
+    ]),
   ],
   Taxista: [
-    multi('tipo_servicio', 'Tipo de servicio', [
+    multiSelectAttribute('tipo_servicio', 'Tipo de servicio', [
       'Local',
       'Aeropuerto',
       'Interdepartamental',
       'Encomiendas',
     ]),
-    num('capacidad_pasajeros', 'Capacidad de pasajeros', 'pasajeros'),
-    bool('aire_acondicionado', '¿El vehículo tiene aire acondicionado?'),
+    numericAttribute(
+      'capacidad_pasajeros',
+      'Capacidad de pasajeros',
+      'pasajeros',
+    ),
+    booleanAttribute(
+      'aire_acondicionado',
+      '¿El vehículo tiene aire acondicionado?',
+    ),
   ],
   'Chofer Privado': [
-    multi('tipo', 'Tipo de servicio', [
+    multiSelectAttribute('tipo', 'Tipo de servicio', [
       'Personal',
       'Ejecutivo',
       'Eventos',
       'Turismo',
     ]),
-    bool('vehiculo_propio', '¿Vehículo propio?'),
+    booleanAttribute('vehiculo_propio', '¿Vehículo propio?'),
   ],
 
   // ─── CUIDADO (PERSONAS Y MASCOTAS) ──────────────────────────────────────────
   'Niñera / Cuidado Infantil': [
-    multi('edades', '¿Qué edades cuida?', [
+    multiSelectAttribute('edades', '¿Qué edades cuida?', [
       'Bebés (0-2)',
       'Preescolar (3-5)',
       'Escolar (6-12)',
     ]),
-    multi('servicios', 'Servicios', [
+    multiSelectAttribute('servicios', 'Servicios', [
       'Cuidado diurno',
       'Cuidado nocturno',
       'Apoyo con tareas',
       'Cocina para niños',
     ]),
-    bool('primeros_auxilios', '¿Tiene curso de primeros auxilios?'),
+    booleanAttribute('primeros_auxilios', '¿Tiene curso de primeros auxilios?'),
   ],
   'Cuidador de Adultos Mayores': [
-    multi('servicios', 'Servicios', [
+    multiSelectAttribute('servicios', 'Servicios', [
       'Compañía',
       'Higiene y movilidad',
       'Administración de medicamentos',
       'Cocina',
       'Cuidado nocturno',
     ]),
-    bool('formacion_salud', '¿Tiene formación en salud / enfermería?'),
+    booleanAttribute(
+      'formacion_salud',
+      '¿Tiene formación en salud / enfermería?',
+    ),
   ],
   'Personal de Limpieza Doméstica': [
-    multi('tipo', 'Tipo de limpieza', [
+    multiSelectAttribute('tipo', 'Tipo de limpieza', [
       'Casas',
       'Apartamentos',
       'Oficinas',
       'Limpieza profunda',
       'Post-construcción',
     ]),
-    multi('frecuencia', 'Frecuencia', [
+    multiSelectAttribute('frecuencia', 'Frecuencia', [
       'Una vez',
       'Semanal',
       'Quincenal',
       'Mensual',
     ]),
-    bool('insumos_propios', '¿Lleva sus propios productos?'),
+    booleanAttribute('insumos_propios', '¿Lleva sus propios productos?'),
   ],
   'Paseador de Perros / Cuidado de Mascotas': [
-    multi('servicios', 'Servicios', [
+    multiSelectAttribute('servicios', 'Servicios', [
       'Paseos',
       'Guardería',
       'Hospedaje',
       'Visitas a domicilio',
     ]),
-    multi('mascotas', 'Mascotas', ['Perros', 'Gatos', 'Otros']),
-    multi('tamano', 'Tamaños que maneja', ['Pequeños', 'Medianos', 'Grandes']),
+    multiSelectAttribute('mascotas', 'Mascotas', ['Perros', 'Gatos', 'Otros']),
+    multiSelectAttribute('tamano', 'Tamaños que maneja', [
+      'Pequeños',
+      'Medianos',
+      'Grandes',
+    ]),
   ],
 
   // ─── BELLEZA Y CUIDADO PERSONAL ─────────────────────────────────────────────
   Barbero: [
-    multi('servicios', 'Servicios', [
+    multiSelectAttribute('servicios', 'Servicios', [
       'Corte',
       'Barba',
       'Diseños / freestyle',
@@ -330,11 +413,11 @@ const DEFS: Record<string, AttrDef[]> = {
       'Mascarillas',
       'Cejas',
     ]),
-    bool('hace_disenos', '¿Hace diseños?'),
-    multi('atiende', 'Atiende a', ['Adultos', 'Niños']),
+    booleanAttribute('hace_disenos', '¿Hace diseños?'),
+    multiSelectAttribute('atiende', 'Atiende a', ['Adultos', 'Niños']),
   ],
   'Estilista / Peluquero': [
-    multi('servicios', 'Servicios', [
+    multiSelectAttribute('servicios', 'Servicios', [
       'Corte',
       'Tinte',
       'Mechas / balayage',
@@ -343,10 +426,10 @@ const DEFS: Record<string, AttrDef[]> = {
       'Alisados',
       'Recogidos de evento',
     ]),
-    multi('genero', 'Atiende', ['Mujer', 'Hombre', 'Unisex']),
+    multiSelectAttribute('genero', 'Atiende', ['Mujer', 'Hombre', 'Unisex']),
   ],
   'Manicurista / Pedicurista': [
-    multi('servicios', 'Servicios', [
+    multiSelectAttribute('servicios', 'Servicios', [
       'Manicure',
       'Pedicure',
       'Uñas acrílicas',
@@ -356,7 +439,7 @@ const DEFS: Record<string, AttrDef[]> = {
     ]),
   ],
   'Masajista / Terapeuta de SPA': [
-    multi('tipos', 'Tipos de masaje', [
+    multiSelectAttribute('tipos', 'Tipos de masaje', [
       'Relajante',
       'Descontracturante',
       'Deportivo',
@@ -364,30 +447,37 @@ const DEFS: Record<string, AttrDef[]> = {
       'Reflexología',
       'Drenaje linfático',
     ]),
-    multi('lugar', 'Lugar de atención', ['En spa', 'A domicilio']),
+    multiSelectAttribute('lugar', 'Lugar de atención', [
+      'En spa',
+      'A domicilio',
+    ]),
   ],
   'Maquillador(a) Profesional': [
-    multi('eventos', 'Especialidad', [
+    multiSelectAttribute('eventos', 'Especialidad', [
       'Novias',
       'Social / fiesta',
       'Editorial',
       'Caracterización',
       'Quinceañeras',
     ]),
-    bool('incluye_peinado', '¿Incluye peinado?'),
+    booleanAttribute('incluye_peinado', '¿Incluye peinado?'),
   ],
   'Peluquero / Estilista Canino': [
-    multi('servicios', 'Servicios', [
+    multiSelectAttribute('servicios', 'Servicios', [
       'Baño',
       'Corte',
       'Deslanado',
       'Corte de uñas',
       'Limpieza dental',
     ]),
-    multi('tamano', 'Tamaño de mascotas', ['Pequeños', 'Medianos', 'Grandes']),
+    multiSelectAttribute('tamano', 'Tamaño de mascotas', [
+      'Pequeños',
+      'Medianos',
+      'Grandes',
+    ]),
   ],
   'Especialista en Pestañas y Cejas': [
-    multi('servicios', 'Servicios', [
+    multiSelectAttribute('servicios', 'Servicios', [
       'Extensiones de pestañas',
       'Lifting de pestañas',
       'Laminado de cejas',
@@ -399,47 +489,58 @@ const DEFS: Record<string, AttrDef[]> = {
 
   // ─── SALUD Y BIENESTAR ──────────────────────────────────────────────────────
   'Médico General': [
-    multi('modalidad', 'Modalidad', ['Presencial', 'A domicilio', 'Teleconsulta']),
-    multi('atiende', 'Atiende a', ['Niños', 'Adultos', 'Adultos mayores']),
-    bool('acepta_seguro', '¿Acepta seguro médico?'),
+    multiSelectAttribute('modalidad', 'Modalidad', [
+      'Presencial',
+      'A domicilio',
+      'Teleconsulta',
+    ]),
+    multiSelectAttribute('atiende', 'Atiende a', [
+      'Niños',
+      'Adultos',
+      'Adultos mayores',
+    ]),
+    booleanAttribute('acepta_seguro', '¿Acepta seguro médico?'),
   ],
   Fisioterapeuta: [
-    multi('areas', 'Áreas', [
+    multiSelectAttribute('areas', 'Áreas', [
       'Deportiva',
       'Ortopédica',
       'Neurológica',
       'Post-operatoria',
       'Geriátrica',
     ]),
-    multi('lugar', 'Lugar de atención', ['En consultorio', 'A domicilio']),
+    multiSelectAttribute('lugar', 'Lugar de atención', [
+      'En consultorio',
+      'A domicilio',
+    ]),
   ],
   'Psicólogo(a)': [
-    multi('enfoque', 'Enfoque', [
+    multiSelectAttribute('enfoque', 'Enfoque', [
       'Cognitivo-conductual',
       'Psicoanálisis',
       'Humanista',
       'Sistémico / familiar',
     ]),
-    multi('poblacion', 'Población', [
+    multiSelectAttribute('poblacion', 'Población', [
       'Niños',
       'Adolescentes',
       'Adultos',
       'Parejas',
     ]),
-    multi('modalidad', 'Modalidad', ['Presencial', 'En línea']),
+    multiSelectAttribute('modalidad', 'Modalidad', ['Presencial', 'En línea']),
   ],
   Nutricionista: [
-    multi('areas', 'Áreas', [
+    multiSelectAttribute('areas', 'Áreas', [
       'Pérdida de peso',
       'Deportiva',
       'Clínica',
       'Vegetariana / vegana',
       'Infantil',
     ]),
-    multi('modalidad', 'Modalidad', ['Presencial', 'En línea']),
+    multiSelectAttribute('modalidad', 'Modalidad', ['Presencial', 'En línea']),
   ],
   'Dentista / Odontólogo': [
-    multi('servicios', 'Servicios', [
+    multiSelectAttribute('servicios', 'Servicios', [
       'Limpieza',
       'Resinas',
       'Extracciones',
@@ -448,18 +549,22 @@ const DEFS: Record<string, AttrDef[]> = {
       'Blanqueamiento',
       'Prótesis',
     ]),
-    bool('acepta_seguro', '¿Acepta seguro?'),
+    booleanAttribute('acepta_seguro', '¿Acepta seguro?'),
   ],
   'Entrenador Personal / Personal Trainer': [
-    multi('objetivos', 'Objetivos', [
+    multiSelectAttribute('objetivos', 'Objetivos', [
       'Pérdida de peso',
       'Hipertrofia',
       'Tonificación',
       'Fuerza',
       'Resistencia',
     ]),
-    multi('lugar', 'Lugar', ['Gimnasio', 'A domicilio', 'En línea']),
-    multi('especialidad', 'Especialidad', [
+    multiSelectAttribute('lugar', 'Lugar', [
+      'Gimnasio',
+      'A domicilio',
+      'En línea',
+    ]),
+    multiSelectAttribute('especialidad', 'Especialidad', [
       'Funcional',
       'Pesas',
       'HIIT',
@@ -468,7 +573,7 @@ const DEFS: Record<string, AttrDef[]> = {
     ]),
   ],
   'Dentista / Odontólogo General': [
-    multi('servicios', 'Servicios', [
+    multiSelectAttribute('servicios', 'Servicios', [
       'Limpieza',
       'Resinas',
       'Extracciones',
@@ -476,28 +581,28 @@ const DEFS: Record<string, AttrDef[]> = {
       'Prótesis',
       'Urgencias',
     ]),
-    bool('acepta_seguro', '¿Acepta seguro?'),
+    booleanAttribute('acepta_seguro', '¿Acepta seguro?'),
   ],
   Ortodoncista: [
-    multi('aparatos', 'Tratamientos', [
+    multiSelectAttribute('aparatos', 'Tratamientos', [
       'Brackets metálicos',
       'Brackets estéticos',
       'Ortodoncia invisible / alineadores',
       'Aparatos removibles',
     ]),
-    multi('atiende', 'Atiende a', ['Niños', 'Adultos']),
+    multiSelectAttribute('atiende', 'Atiende a', ['Niños', 'Adultos']),
   ],
   Endodoncista: [
-    multi('servicios', 'Servicios', [
+    multiSelectAttribute('servicios', 'Servicios', [
       'Tratamiento de conducto',
       'Retratamiento',
       'Microscopía',
       'Urgencias de dolor',
     ]),
-    bool('acepta_seguro', '¿Acepta seguro?'),
+    booleanAttribute('acepta_seguro', '¿Acepta seguro?'),
   ],
-  'Podólogo': [
-    multi('servicios', 'Servicios', [
+  Podólogo: [
+    multiSelectAttribute('servicios', 'Servicios', [
       'Uñas encarnadas',
       'Pie diabético',
       'Callos y durezas',
@@ -506,88 +611,95 @@ const DEFS: Record<string, AttrDef[]> = {
     ]),
   ],
   'Fisioterapeuta / Kinesiólogo': [
-    multi('areas', 'Áreas', [
+    multiSelectAttribute('areas', 'Áreas', [
       'Deportiva',
       'Ortopédica',
       'Neurológica',
       'Respiratoria',
       'Post-operatoria',
     ]),
-    multi('lugar', 'Lugar de atención', ['En consultorio', 'A domicilio']),
+    multiSelectAttribute('lugar', 'Lugar de atención', [
+      'En consultorio',
+      'A domicilio',
+    ]),
   ],
   Optometrista: [
-    multi('servicios', 'Servicios', [
+    multiSelectAttribute('servicios', 'Servicios', [
       'Examen de la vista',
       'Lentes de contacto',
       'Armazones',
       'Terapia visual',
     ]),
   ],
-  'Dermatólogo': [
-    multi('areas', 'Áreas', [
+  Dermatólogo: [
+    multiSelectAttribute('areas', 'Áreas', [
       'Clínica',
       'Estética',
       'Acné',
       'Cirugía menor',
       'Pediátrica',
     ]),
-    bool('acepta_seguro', '¿Acepta seguro?'),
+    booleanAttribute('acepta_seguro', '¿Acepta seguro?'),
   ],
   Pediatra: [
-    multi('servicios', 'Servicios', [
+    multiSelectAttribute('servicios', 'Servicios', [
       'Control de niño sano',
       'Vacunas',
       'Enfermedades comunes',
       'Recién nacidos',
     ]),
-    multi('modalidad', 'Modalidad', ['Presencial', 'A domicilio', 'Teleconsulta']),
-    bool('acepta_seguro', '¿Acepta seguro?'),
+    multiSelectAttribute('modalidad', 'Modalidad', [
+      'Presencial',
+      'A domicilio',
+      'Teleconsulta',
+    ]),
+    booleanAttribute('acepta_seguro', '¿Acepta seguro?'),
   ],
   'Psicólogo Clínico': [
-    multi('enfoque', 'Enfoque', [
+    multiSelectAttribute('enfoque', 'Enfoque', [
       'Cognitivo-conductual',
       'Psicoanálisis',
       'Humanista',
       'Sistémico',
     ]),
-    multi('atiende', 'Atiende', [
+    multiSelectAttribute('atiende', 'Atiende', [
       'Ansiedad',
       'Depresión',
       'Trauma',
       'Parejas',
       'Adicciones',
     ]),
-    multi('modalidad', 'Modalidad', ['Presencial', 'En línea']),
+    multiSelectAttribute('modalidad', 'Modalidad', ['Presencial', 'En línea']),
   ],
   'Nutricionista Clínico': [
-    multi('areas', 'Áreas', [
+    multiSelectAttribute('areas', 'Áreas', [
       'Diabetes',
       'Enfermedad renal',
       'Obesidad',
       'Trastornos digestivos',
       'Oncología',
     ]),
-    multi('modalidad', 'Modalidad', ['Presencial', 'En línea']),
+    multiSelectAttribute('modalidad', 'Modalidad', ['Presencial', 'En línea']),
   ],
   'Terapeuta del Lenguaje': [
-    multi('areas', 'Áreas', [
+    multiSelectAttribute('areas', 'Áreas', [
       'Lenguaje infantil',
       'Habla / articulación',
       'Voz',
       'Post-ACV',
       'Deglución',
     ]),
-    multi('poblacion', 'Población', ['Niños', 'Adultos']),
+    multiSelectAttribute('poblacion', 'Población', ['Niños', 'Adultos']),
   ],
   'Entrenador Gym': [
-    multi('especialidad', 'Especialidad', [
+    multiSelectAttribute('especialidad', 'Especialidad', [
       'Pesas',
       'Funcional',
       'Crossfit',
       'Cardio',
       'HIIT',
     ]),
-    multi('objetivos', 'Objetivos', [
+    multiSelectAttribute('objetivos', 'Objetivos', [
       'Pérdida de peso',
       'Hipertrofia',
       'Fuerza',
@@ -597,7 +709,7 @@ const DEFS: Record<string, AttrDef[]> = {
 
   // ─── TECNOLOGÍA ─────────────────────────────────────────────────────────────
   'Desarrollador de Software': [
-    multi('areas', 'Áreas', [
+    multiSelectAttribute('areas', 'Áreas', [
       'Web',
       'Móvil',
       'Backend / API',
@@ -605,7 +717,7 @@ const DEFS: Record<string, AttrDef[]> = {
       'Software a medida',
       'Mantenimiento',
     ]),
-    multi('tecnologias', 'Tecnologías', [
+    multiSelectAttribute('tecnologias', 'Tecnologías', [
       'JavaScript / TypeScript',
       'React',
       'Node',
@@ -614,17 +726,17 @@ const DEFS: Record<string, AttrDef[]> = {
       '.NET',
       'WordPress',
     ]),
-    multi('modalidad', 'Modalidad', ['Remoto', 'Presencial']),
+    multiSelectAttribute('modalidad', 'Modalidad', ['Remoto', 'Presencial']),
   ],
   'Técnico de Computadoras y Celulares': [
-    multi('equipos', 'Equipos', [
+    multiSelectAttribute('equipos', 'Equipos', [
       'Laptops',
       'PC de escritorio',
       'Celulares',
       'Tablets',
       'Impresoras',
     ]),
-    multi('servicios', 'Servicios', [
+    multiSelectAttribute('servicios', 'Servicios', [
       'Reparación de hardware',
       'Software / formateo',
       'Cambio de pantalla',
@@ -633,7 +745,7 @@ const DEFS: Record<string, AttrDef[]> = {
     ]),
   ],
   'Diseñador(a) Gráfico': [
-    multi('servicios', 'Servicios', [
+    multiSelectAttribute('servicios', 'Servicios', [
       'Logos y branding',
       'Redes sociales',
       'Flyers y afiches',
@@ -641,7 +753,7 @@ const DEFS: Record<string, AttrDef[]> = {
       'Empaques',
       'Ilustración',
     ]),
-    multi('software', 'Herramientas', [
+    multiSelectAttribute('software', 'Herramientas', [
       'Photoshop',
       'Illustrator',
       'InDesign',
@@ -650,7 +762,7 @@ const DEFS: Record<string, AttrDef[]> = {
     ]),
   ],
   'Especialista en Marketing Digital': [
-    multi('servicios', 'Servicios', [
+    multiSelectAttribute('servicios', 'Servicios', [
       'Manejo de redes',
       'Pauta / ads',
       'SEO',
@@ -658,7 +770,7 @@ const DEFS: Record<string, AttrDef[]> = {
       'Creación de contenido',
       'Estrategia',
     ]),
-    multi('plataformas', 'Plataformas', [
+    multiSelectAttribute('plataformas', 'Plataformas', [
       'Facebook / Instagram',
       'Google',
       'TikTok',
@@ -668,7 +780,7 @@ const DEFS: Record<string, AttrDef[]> = {
 
   // ─── EDUCACIÓN ──────────────────────────────────────────────────────────────
   'Profesor de Idiomas': [
-    multi('idiomas', 'Idiomas', [
+    multiSelectAttribute('idiomas', 'Idiomas', [
       'Inglés',
       'Español',
       'Francés',
@@ -676,29 +788,33 @@ const DEFS: Record<string, AttrDef[]> = {
       'Italiano',
       'Alemán',
     ]),
-    multi('nivel', 'Niveles', [
+    multiSelectAttribute('nivel', 'Niveles', [
       'Básico',
       'Intermedio',
       'Avanzado',
       'Conversacional',
       'Preparación de exámenes',
     ]),
-    multi('modalidad', 'Modalidad', ['Presencial', 'En línea']),
-    multi('formato', 'Formato', ['Individual', 'Grupal']),
+    multiSelectAttribute('modalidad', 'Modalidad', ['Presencial', 'En línea']),
+    multiSelectAttribute('formato', 'Formato', ['Individual', 'Grupal']),
   ],
   'Tutor Académico (Matemáticas/Ciencias)': [
-    multi('materias', 'Materias', [
+    multiSelectAttribute('materias', 'Materias', [
       'Matemáticas',
       'Física',
       'Química',
       'Biología',
       'Estadística',
     ]),
-    multi('nivel', 'Nivel', ['Primaria', 'Secundaria', 'Universitario']),
-    multi('modalidad', 'Modalidad', ['Presencial', 'En línea']),
+    multiSelectAttribute('nivel', 'Nivel', [
+      'Primaria',
+      'Secundaria',
+      'Universitario',
+    ]),
+    multiSelectAttribute('modalidad', 'Modalidad', ['Presencial', 'En línea']),
   ],
   'Instructor de Música': [
-    multi('instrumentos', 'Instrumentos', [
+    multiSelectAttribute('instrumentos', 'Instrumentos', [
       'Guitarra',
       'Piano / teclado',
       'Canto',
@@ -706,23 +822,31 @@ const DEFS: Record<string, AttrDef[]> = {
       'Bajo',
       'Violín',
     ]),
-    multi('nivel', 'Nivel', ['Principiante', 'Intermedio', 'Avanzado']),
-    multi('modalidad', 'Modalidad', ['Presencial', 'En línea']),
+    multiSelectAttribute('nivel', 'Nivel', [
+      'Principiante',
+      'Intermedio',
+      'Avanzado',
+    ]),
+    multiSelectAttribute('modalidad', 'Modalidad', ['Presencial', 'En línea']),
   ],
 
   // ─── LEGAL Y FINANZAS ───────────────────────────────────────────────────────
   'Contador Público': [
-    multi('servicios', 'Servicios', [
+    multiSelectAttribute('servicios', 'Servicios', [
       'Contabilidad mensual',
       'Declaraciones de impuestos',
       'Nómina / planilla',
       'Estados financieros',
       'Constitución de empresas',
     ]),
-    multi('clientes', 'Clientes', ['Personas', 'PYMES', 'Empresas']),
+    multiSelectAttribute('clientes', 'Clientes', [
+      'Personas',
+      'PYMES',
+      'Empresas',
+    ]),
   ],
   'Abogado / Consultor Legal': [
-    multi('areas', 'Áreas de práctica', [
+    multiSelectAttribute('areas', 'Áreas de práctica', [
       'Civil',
       'Penal',
       'Familia',
@@ -731,11 +855,11 @@ const DEFS: Record<string, AttrDef[]> = {
       'Notarial',
       'Migratorio',
     ]),
-    multi('modalidad', 'Modalidad', ['Presencial', 'En línea']),
-    bool('primera_consulta_gratis', '¿Primera consulta gratis?'),
+    multiSelectAttribute('modalidad', 'Modalidad', ['Presencial', 'En línea']),
+    booleanAttribute('primera_consulta_gratis', '¿Primera consulta gratis?'),
   ],
   'Traductor / Intérprete': [
-    multi('idiomas', 'Combinaciones de idioma', [
+    multiSelectAttribute('idiomas', 'Combinaciones de idioma', [
       'Inglés-Español',
       'Español-Inglés',
       'Francés',
@@ -743,59 +867,62 @@ const DEFS: Record<string, AttrDef[]> = {
       'Italiano',
       'Alemán',
     ]),
-    multi('tipo', 'Tipo', [
+    multiSelectAttribute('tipo', 'Tipo', [
       'Documentos',
       'Traducción jurada / legal',
       'Interpretación simultánea',
       'Subtítulos',
     ]),
-    bool('certificado', '¿Traductor certificado?'),
+    booleanAttribute('certificado', '¿Traductor certificado?'),
   ],
   'Abogado Penalista': [
-    multi('servicios', 'Servicios', [
+    multiSelectAttribute('servicios', 'Servicios', [
       'Defensa penal',
       'Delitos económicos',
       'Violencia intrafamiliar',
       'Excarcelaciones',
       'Recursos y apelaciones',
     ]),
-    bool('disponibilidad_24h', '¿Disponibilidad 24/7?'),
-    bool('primera_consulta_gratis', '¿Primera consulta gratis?'),
+    booleanAttribute('disponibilidad_24h', '¿Disponibilidad 24/7?'),
+    booleanAttribute('primera_consulta_gratis', '¿Primera consulta gratis?'),
   ],
   'Abogado de Familia': [
-    multi('servicios', 'Servicios', [
+    multiSelectAttribute('servicios', 'Servicios', [
       'Divorcios',
       'Pensión alimenticia',
       'Custodia',
       'Adopciones',
       'Sucesiones',
     ]),
-    multi('modalidad', 'Modalidad', ['Presencial', 'En línea']),
-    bool('primera_consulta_gratis', '¿Primera consulta gratis?'),
+    multiSelectAttribute('modalidad', 'Modalidad', ['Presencial', 'En línea']),
+    booleanAttribute('primera_consulta_gratis', '¿Primera consulta gratis?'),
   ],
   'Abogado Laboral': [
-    multi('servicios', 'Servicios', [
+    multiSelectAttribute('servicios', 'Servicios', [
       'Liquidaciones',
       'Despidos',
       'Demandas laborales',
       'Asesoría a empresas',
       'Riesgos laborales',
     ]),
-    multi('representa', 'Representa a', ['Trabajadores', 'Empresas']),
-    bool('primera_consulta_gratis', '¿Primera consulta gratis?'),
+    multiSelectAttribute('representa', 'Representa a', [
+      'Trabajadores',
+      'Empresas',
+    ]),
+    booleanAttribute('primera_consulta_gratis', '¿Primera consulta gratis?'),
   ],
   'Abogado Civil y Comercial': [
-    multi('servicios', 'Servicios', [
+    multiSelectAttribute('servicios', 'Servicios', [
       'Contratos',
       'Cobros judiciales',
       'Propiedades / inmuebles',
       'Sociedades',
       'Daños y perjuicios',
     ]),
-    multi('clientes', 'Clientes', ['Personas', 'Empresas']),
+    multiSelectAttribute('clientes', 'Clientes', ['Personas', 'Empresas']),
   ],
   'Abogado Notario Público': [
-    multi('servicios', 'Servicios', [
+    multiSelectAttribute('servicios', 'Servicios', [
       'Escrituras',
       'Poderes',
       'Compraventas',
@@ -805,56 +932,68 @@ const DEFS: Record<string, AttrDef[]> = {
     ]),
   ],
   'Contador General': [
-    multi('servicios', 'Servicios', [
+    multiSelectAttribute('servicios', 'Servicios', [
       'Registros contables',
       'Estados financieros',
       'Conciliaciones',
       'Nómina',
       'Cuentas por pagar / cobrar',
     ]),
-    multi('clientes', 'Clientes', ['PYMES', 'Empresas', 'Personas']),
+    multiSelectAttribute('clientes', 'Clientes', [
+      'PYMES',
+      'Empresas',
+      'Personas',
+    ]),
   ],
   'Contador Tributario': [
-    multi('servicios', 'Servicios', [
+    multiSelectAttribute('servicios', 'Servicios', [
       'Declaraciones DGI',
       'Planificación fiscal',
       'IVA / IR',
       'Defensa ante fiscalizaciones',
       'Cierre fiscal',
     ]),
-    multi('clientes', 'Clientes', ['Personas', 'PYMES', 'Empresas']),
+    multiSelectAttribute('clientes', 'Clientes', [
+      'Personas',
+      'PYMES',
+      'Empresas',
+    ]),
   ],
   'Auditor Financiero': [
-    multi('tipo', 'Tipo de auditoría', [
+    multiSelectAttribute('tipo', 'Tipo de auditoría', [
       'Financiera',
       'Interna',
       'Forense',
       'Tributaria',
       'Control interno',
     ]),
-    multi('sector', 'Sector', ['Privado', 'ONG', 'Público']),
+    multiSelectAttribute('sector', 'Sector', ['Privado', 'ONG', 'Público']),
   ],
   'Asesor Financiero y de Negocios': [
-    multi('servicios', 'Servicios', [
+    multiSelectAttribute('servicios', 'Servicios', [
       'Planes de negocio',
       'Inversiones',
       'Finanzas personales',
       'Reestructuración',
       'Búsqueda de financiamiento',
     ]),
-    multi('clientes', 'Clientes', ['Personas', 'Emprendedores', 'Empresas']),
+    multiSelectAttribute('clientes', 'Clientes', [
+      'Personas',
+      'Emprendedores',
+      'Empresas',
+    ]),
   ],
 
   // ─── EVENTOS Y GASTRONOMÍA ──────────────────────────────────────────────────
   'Cocinero / Chef a Domicilio': [
-    multi('servicios', 'Servicios', [
+    multiSelectAttribute('servicios', 'Servicios', [
       'Cenas privadas',
       'Eventos',
       'Meal prep semanal',
       'Clases de cocina',
       'Catering',
     ]),
-    multi('cocina', 'Tipo de cocina', [
+    multiSelectAttribute('cocina', 'Tipo de cocina', [
       'Nacional',
       'Internacional',
       'Italiana',
@@ -863,10 +1002,10 @@ const DEFS: Record<string, AttrDef[]> = {
       'Repostería',
       'Vegetariana',
     ]),
-    num('comensales_max', 'Comensales máximos', 'personas'),
+    numericAttribute('comensales_max', 'Comensales máximos', 'personas'),
   ],
   'Pastelero / Repostero': [
-    multi('productos', 'Productos', [
+    multiSelectAttribute('productos', 'Productos', [
       'Pasteles',
       'Cupcakes',
       'Postres',
@@ -874,20 +1013,20 @@ const DEFS: Record<string, AttrDef[]> = {
       'Galletas decoradas',
       'Panadería',
     ]),
-    multi('ocasiones', 'Ocasiones', [
+    multiSelectAttribute('ocasiones', 'Ocasiones', [
       'Cumpleaños',
       'Bodas',
       'Baby shower',
       'Corporativo',
     ]),
-    multi('opciones_especiales', 'Opciones especiales', [
+    multiSelectAttribute('opciones_especiales', 'Opciones especiales', [
       'Sin azúcar',
       'Sin gluten',
       'Veganos',
     ]),
   ],
   'Fotógrafo / Videógrafo': [
-    multi('servicios', 'Servicios', [
+    multiSelectAttribute('servicios', 'Servicios', [
       'Bodas',
       'Eventos',
       'Retratos',
@@ -896,15 +1035,15 @@ const DEFS: Record<string, AttrDef[]> = {
       'Video',
       'Drone',
     ]),
-    multi('entrega', 'Entrega', [
+    multiSelectAttribute('entrega', 'Entrega', [
       'Fotos editadas',
       'Álbum impreso',
       'Video editado',
     ]),
-    bool('estudio_propio', '¿Cuenta con estudio propio?'),
+    booleanAttribute('estudio_propio', '¿Cuenta con estudio propio?'),
   ],
   'Animador de Eventos / DJ': [
-    multi('servicios', 'Servicios', [
+    multiSelectAttribute('servicios', 'Servicios', [
       'DJ',
       'Animación',
       'Sonido',
@@ -912,19 +1051,21 @@ const DEFS: Record<string, AttrDef[]> = {
       'Karaoke',
       'Pantallas',
     ]),
-    multi('eventos', 'Eventos', [
+    multiSelectAttribute('eventos', 'Eventos', [
       'Bodas',
       'Cumpleaños',
       'Corporativo',
       'Quinceañeras',
       'Fiestas infantiles',
     ]),
-    bool('equipo_propio', '¿Equipo de sonido propio?'),
+    booleanAttribute('equipo_propio', '¿Equipo de sonido propio?'),
   ],
 };
 
 // ── Runner ───────────────────────────────────────────────────────────────────
-function normalizeOptions(options?: OptIn[]): { value: string; label: string }[] {
+function normalizeOptions(
+  options?: OptIn[],
+): { value: string; label: string }[] {
   if (!options) return [];
   return options.map((o) =>
     Array.isArray(o) ? { value: o[0], label: o[1] } : { value: o, label: o },
@@ -948,34 +1089,36 @@ async function run() {
 
       const specific = DEFS[work.name] ?? [];
       if (specific.length) withSpecific++;
-      const all: AttrDef[] = [...specific, ...COMMON];
+      const attributeDefinitions: AttrDef[] = [...specific, ...COMMON];
 
       let order = 0;
-      for (const def of all) {
-        const options = normalizeOptions(def.options).map((o, i) => {
-          const opt = new WorkAttributeOption();
-          opt.uuid = uuidv4();
-          opt.value = o.value;
-          opt.label = o.label;
-          opt.sortOrder = i;
-          return opt;
-        });
+      for (const definition of attributeDefinitions) {
+        const options = normalizeOptions(definition.options).map(
+          (option, i) => {
+            const attributeOption = new WorkAttributeOption();
+            attributeOption.uuid = uuidv4();
+            attributeOption.value = option.value;
+            attributeOption.label = option.label;
+            attributeOption.sortOrder = i;
+            return attributeOption;
+          },
+        );
 
-        const attr = attrRepo.create({
+        const workAttribute = attrRepo.create({
           uuid: uuidv4(),
           workId: work.id,
-          key: def.key,
-          label: def.label,
-          type: def.type,
-          helpText: def.helpText,
-          unit: def.unit,
-          isFilterable: def.filterable ?? true,
+          key: definition.key,
+          label: definition.label,
+          type: definition.type,
+          helpText: definition.helpText,
+          unit: definition.unit,
+          isFilterable: definition.filterable ?? true,
           sortOrder: order++,
-          dependsOnKey: def.dependsOnKey,
-          dependsOnValue: def.dependsOnValue,
+          dependsOnKey: definition.dependsOnKey,
+          dependsOnValue: definition.dependsOnValue,
           options,
         });
-        await attrRepo.save(attr); // cascada guarda opciones
+        await attrRepo.save(workAttribute); // cascada guarda opciones
         totalAttrs++;
       }
       oficios++;

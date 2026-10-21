@@ -6,6 +6,7 @@ import { CreateConversationInput } from '../dto/create-conversation.input';
 import { CreateMessageInput } from '../dto/create-message.input';
 import { FetchConversationsArgs } from '../dto/fetch-conversations.args';
 import { SuccessResponse } from '../../utils/models/success';
+import { ContactProfessionalResponse } from '../models/contact-professional.response';
 
 @Resolver(() => Conversation)
 export class ConversationsResolver {
@@ -27,7 +28,7 @@ export class ConversationsResolver {
   }
 
   /** El cliente contacta a un profesional desde un servicio (1 sola llamada). */
-  @Mutation(() => SuccessResponse)
+  @Mutation(() => ContactProfessionalResponse)
   contactProfessional(
     @Args('clientUuid', { type: () => String }) clientUuid: string,
     @Args('serviceUuid', { type: () => String }) serviceUuid: string,
@@ -45,7 +46,9 @@ export class ConversationsResolver {
   }
 
   @Mutation(() => SuccessResponse)
-  async sendMessage(@Args('input') input: CreateMessageInput): Promise<SuccessResponse> {
+  async sendMessage(
+    @Args('input') input: CreateMessageInput,
+  ): Promise<SuccessResponse> {
     const message = await this.conversationsService.sendMessage(input);
     return { status: 'ok', uuid: message.uuid };
   }

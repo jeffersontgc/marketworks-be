@@ -84,13 +84,13 @@ export class NotificationsFanoutProcessor extends WorkerHost {
    * lote). Respeta la preferencia allow_promos.
    */
   private async promoFavoritersFanout(data: FanoutJob): Promise<void> {
-    const svc = await this.serviceRepo.findOne({
+    const promotedService = await this.serviceRepo.findOne({
       where: { id: Number(data.serviceId) },
     });
-    if (!svc) return;
+    if (!promotedService) return;
 
     const title = '¡Un servicio que guardó entró en promoción! 🔥';
-    const description = this.promoBody(svc);
+    const description = this.promoBody(promotedService);
 
     let lastId = 0;
     let total = 0;
@@ -107,7 +107,7 @@ export class NotificationsFanoutProcessor extends WorkerHost {
               AND COALESCE(s.allow_promos, true) = true
             ORDER BY f.id ASC
             LIMIT $3`,
-          [svc.id, lastId, DB_BATCH],
+          [promotedService.id, lastId, DB_BATCH],
         );
       if (rows.length === 0) break;
 
@@ -117,7 +117,7 @@ export class NotificationsFanoutProcessor extends WorkerHost {
           type: NotificationType.PROMO,
           title,
           description,
-          redirectUuid: svc.uuid,
+          redirectUuid: promotedService.uuid,
           isRead: false,
         }),
       );
@@ -127,7 +127,7 @@ export class NotificationsFanoutProcessor extends WorkerHost {
         rows.map((r) => r.token),
         title,
         description,
-        { type: NotificationType.PROMO, serviceUuid: svc.uuid },
+        { type: NotificationType.PROMO, serviceUuid: promotedService.uuid },
       );
 
       total += rows.length;
@@ -136,37 +136,40 @@ export class NotificationsFanoutProcessor extends WorkerHost {
     }
 
     this.logger.log(
-      `Fan-out PROMO (favoritos) servicio=${svc.uuid} → ${total} notificados`,
+      `Fan-out PROMO (favoritos) servicio=${promotedService.uuid} → ${total} notificados`,
     );
   }
 
   /** Recordatorio: el plan Pro se renueva/vence pronto (si sigue vigente). */
   private async renewalReminder(data: SubscriptionJob): Promise<void> {
-    const sub = await this.subscriptionRepo.findOne({
+    const subscription = await this.subscriptionRepo.findOne({
       where: { uuid: data.subscriptionUuid },
     });
-    if (!sub?.currentPeriodEnd) return;
+    if (!subscription?.currentPeriodEnd) return;
     // Sigue vigente y en el mismo ciclo que se agendó (si renovó antes, se omite).
     const active =
-      sub.status === SubscriptionStatus.ACTIVE ||
-      sub.status === SubscriptionStatus.TRIALING;
+      subscription.status === SubscriptionStatus.ACTIVE ||
+      subscription.status === SubscriptionStatus.TRIALING;
     if (!active) return;
-    const endMs = new Date(sub.currentPeriodEnd).getTime();
+    const endMs = new Date(subscription.currentPeriodEnd).getTime();
     if (Math.abs(endMs - data.expectedEndMs) > 60_000) return;
 
-    const when = new Date(sub.currentPeriodEnd).toLocaleDateString('es-NI', {
-      timeZone: NI_TZ,
-      day: 'numeric',
-      month: 'long',
-    });
+    const when = new Date(subscription.currentPeriodEnd).toLocaleDateString(
+      'es-NI',
+      {
+        timeZone: NI_TZ,
+        day: 'numeric',
+        month: 'long',
+      },
+    );
 
     await this.notificationsService.notifyUser({
-      userId: Number(sub.userId),
+      userId: Number(subscription.userId),
       type: NotificationType.SYSTEM,
-      title: sub.cancelAtPeriodEnd
+      title: subscription.cancelAtPeriodEnd
         ? `Su plan Pro vence el ${when} ⏳`
         : `Su plan Pro se renueva el ${when} 🔄`,
-      description: sub.cancelAtPeriodEnd
+      description: subscription.cancelAtPeriodEnd
         ? 'La renovación está desactivada: reactívela para no perder sus beneficios (aparecer primero, estadísticas y quién lo visita).'
         : 'Verifique su método de pago para que la renovación se procese sin problemas.',
     });
@@ -175,7 +178,12 @@ export class NotificationsFanoutProcessor extends WorkerHost {
   private loadBooking(uuid: string): Promise<Booking | null> {
     return this.bookingRepo.findOne({
       where: { uuid },
-      relations: { client: true, professional: true, service: true, review: true },
+      relations: {
+        client: true,
+        professional: true,
+        service: true,
+        review: true,
+      },
     });
   }
 
@@ -255,26 +263,35 @@ export class NotificationsFanoutProcessor extends WorkerHost {
     });
   }
 
-  private cordoba(n: number): string {
-    return `C$${Math.round(Number(n)).toLocaleString('es-NI')}`;
+  private cordoba(amount: number): string {
+    return `C$${Math.round(Number(amount)).toLocaleString('es-NI')}`;
   }
 
   /** Cuerpo de la notificación de promo: servicio, precios, % y vigencia. */
-  private promoBody(svc: Service): string {
-    const parts: string[] = [svc.title];
-    if (svc.basePrice != null && svc.promoPrice != null) {
-      const off = Math.round(
-        (1 - Number(svc.promoPrice) / Number(svc.basePrice)) * 100,
+  private promoBody(promotedService: Service): string {
+    const parts: string[] = [promotedService.title];
+    if (
+      promotedService.basePrice != null &&
+      promotedService.promoPrice != null
+    ) {
+      const discountPercent = Math.round(
+        (1 -
+          Number(promotedService.promoPrice) /
+            Number(promotedService.basePrice)) *
+          100,
       );
       parts.push(
-        `de ${this.cordoba(svc.basePrice)} a ${this.cordoba(svc.promoPrice)} (−${off}%)`,
+        `de ${this.cordoba(promotedService.basePrice)} a ${this.cordoba(promotedService.promoPrice)} (−${discountPercent}%)`,
       );
     }
-    if (svc.promoEndAt) {
-      const until = new Date(svc.promoEndAt).toLocaleDateString('es-NI', {
-        day: 'numeric',
-        month: 'long',
-      });
+    if (promotedService.promoEndAt) {
+      const until = new Date(promotedService.promoEndAt).toLocaleDateString(
+        'es-NI',
+        {
+          day: 'numeric',
+          month: 'long',
+        },
+      );
       parts.push(`válida hasta el ${until}`);
     }
     return parts.join(' · ');

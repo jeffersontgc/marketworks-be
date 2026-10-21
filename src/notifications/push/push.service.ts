@@ -11,10 +11,11 @@ export class PushService {
   private static readonly ENDPOINT = 'https://exp.host/--/api/v2/push/send';
   private static readonly CHUNK = 100;
 
-  private chunk<T>(arr: T[], size: number): T[][] {
-    const out: T[][] = [];
-    for (let i = 0; i < arr.length; i += size) out.push(arr.slice(i, i + size));
-    return out;
+  private chunk<T>(items: T[], size: number): T[][] {
+    const chunks: T[][] = [];
+    for (let i = 0; i < items.length; i += size)
+      chunks.push(items.slice(i, i + size));
+    return chunks;
   }
 
   /** Envía un push a una lista de tokens Expo (ignora inválidos, en lotes). */

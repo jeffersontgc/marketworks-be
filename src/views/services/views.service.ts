@@ -39,19 +39,19 @@ export class ViewsService {
 
     if (input.type === ViewType.SERVICE) {
       if (!input.serviceUuid) return { status: 'ignored' };
-      const svc = await this.serviceRepo.findOne({
+      const viewedService = await this.serviceRepo.findOne({
         where: { uuid: input.serviceUuid },
       });
-      if (!svc) return { status: 'ignored' };
-      serviceId = svc.id;
-      professionalId = svc.professionalId;
+      if (!viewedService) return { status: 'ignored' };
+      serviceId = viewedService.id;
+      professionalId = viewedService.professionalId;
     } else {
       if (!input.professionalUuid) return { status: 'ignored' };
-      const pro = await this.userRepo.findOne({
+      const viewedProfessional = await this.userRepo.findOne({
         where: { uuid: input.professionalUuid },
       });
-      if (!pro) return { status: 'ignored' };
-      professionalId = pro.id;
+      if (!viewedProfessional) return { status: 'ignored' };
+      professionalId = viewedProfessional.id;
     }
 
     // No contar auto-vistas (el profesional viendo lo suyo).
@@ -103,11 +103,11 @@ export class ViewsService {
       profileViewersCount: 0,
       serviceViews: [],
     };
-    const pro = await this.userRepo.findOne({
+    const viewedProfessional = await this.userRepo.findOne({
       where: { uuid: professionalUuid },
     });
-    if (!pro) return empty;
-    const proId = pro.id;
+    if (!viewedProfessional) return empty;
+    const proId = viewedProfessional.id;
 
     const profileAgg: { views: string; viewers: string }[] =
       await this.viewRepo.query(
@@ -162,18 +162,18 @@ export class ViewsService {
 
     const where: Record<string, unknown> = {};
     if (serviceUuid) {
-      const svc = await this.serviceRepo.findOne({
+      const viewedService = await this.serviceRepo.findOne({
         where: { uuid: serviceUuid },
       });
-      if (!svc) return empty;
-      where.serviceId = svc.id;
+      if (!viewedService) return empty;
+      where.serviceId = viewedService.id;
       where.type = ViewType.SERVICE;
     } else if (professionalUuid) {
-      const pro = await this.userRepo.findOne({
+      const viewedProfessional = await this.userRepo.findOne({
         where: { uuid: professionalUuid },
       });
-      if (!pro) return empty;
-      where.professionalId = pro.id;
+      if (!viewedProfessional) return empty;
+      where.professionalId = viewedProfessional.id;
       where.type = ViewType.PROFILE;
     } else {
       return empty;

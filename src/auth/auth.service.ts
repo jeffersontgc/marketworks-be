@@ -153,13 +153,13 @@ export class AuthService {
   // Google (móvil): verifica el idToken de expo-auth-session y reutiliza googleLogin
   // ────────────────────────────────────────────────────────────────────────────
   async loginWithGoogle(idToken: string): Promise<AuthResponse> {
-    const res = await fetch(
+    const tokenInfoResponse = await fetch(
       `https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(idToken)}`,
     );
-    if (!res.ok) {
+    if (!tokenInfoResponse.ok) {
       throw new UnauthorizedException('Token de Google inválido.');
     }
-    const p = (await res.json()) as {
+    const tokenPayload = (await tokenInfoResponse.json()) as {
       aud?: string;
       sub?: string;
       email?: string;
@@ -169,25 +169,25 @@ export class AuthService {
       picture?: string;
     };
     // Auds permitidas: el client id del backend + los del app (env, separados por coma).
-    const allowed = [
+    const allowedAudiences = [
       this.configService.google.clientId,
       ...(process.env.GOOGLE_ALLOWED_AUDS || '')
         .split(',')
-        .map((s) => s.trim())
+        .map((audience) => audience.trim())
         .filter(Boolean),
     ].filter(Boolean);
-    if (!p.aud || !allowed.includes(p.aud)) {
+    if (!tokenPayload.aud || !allowedAudiences.includes(tokenPayload.aud)) {
       throw new UnauthorizedException('Audiencia de Google no permitida.');
     }
-    if (!p.sub || !p.email) {
+    if (!tokenPayload.sub || !tokenPayload.email) {
       throw new UnauthorizedException('El token de Google no trae datos.');
     }
     return this.googleLogin({
-      googleId: p.sub,
-      email: p.email,
-      firstname: p.given_name || p.name || '',
-      lastname: p.family_name || '',
-      picture: p.picture || null,
+      googleId: tokenPayload.sub,
+      email: tokenPayload.email,
+      firstname: tokenPayload.given_name || tokenPayload.name || '',
+      lastname: tokenPayload.family_name || '',
+      picture: tokenPayload.picture || null,
     });
   }
 
