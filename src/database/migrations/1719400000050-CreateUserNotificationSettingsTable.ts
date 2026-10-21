@@ -12,6 +12,7 @@ export class CreateUserNotificationSettingsTable1719400000050 implements Migrati
         "allow_messages" boolean NOT NULL DEFAULT true,
         "allow_reviews" boolean NOT NULL DEFAULT true,
         "allow_services" boolean NOT NULL DEFAULT true,
+        "allow_promos" boolean NOT NULL DEFAULT true,
         "createdAt" timestamp NOT NULL DEFAULT (CURRENT_TIMESTAMP),
         "updatedAt" timestamp NOT NULL DEFAULT (CURRENT_TIMESTAMP),
         "deletedAt" timestamp

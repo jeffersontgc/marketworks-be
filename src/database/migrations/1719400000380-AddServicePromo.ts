@@ -15,9 +15,13 @@ export class AddServicePromo1719400000380 implements MigrationInterface {
     await queryRunner.query(
       `ALTER TABLE "services" ADD COLUMN IF NOT EXISTS "promo_end_at" timestamp`,
     );
+    await queryRunner.query(
+      `ALTER TABLE "services" ADD COLUMN IF NOT EXISTS "promo_notified_at" timestamp`,
+    );
   }
 
   public async down(queryRunner: QueryRunner): Promise<void> {
+    await queryRunner.query(`ALTER TABLE "services" DROP COLUMN IF EXISTS "promo_notified_at"`);
     await queryRunner.query(`ALTER TABLE "services" DROP COLUMN IF EXISTS "promo_end_at"`);
     await queryRunner.query(`ALTER TABLE "services" DROP COLUMN IF EXISTS "promo_start_at"`);
     await queryRunner.query(`ALTER TABLE "services" DROP COLUMN IF EXISTS "promo_price"`);

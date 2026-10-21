@@ -17,6 +17,7 @@ export class CreateUsersTable1719400000020 implements MigrationInterface {
         "auth_provider" varchar(20) NOT NULL DEFAULT 'local',
         "google_id" varchar(255) UNIQUE,
         "picture_profile" varchar(512),
+        "expo_push_token" varchar(255),
         "city_id" bigint,
         "municipality_id" bigint,
         "role_id" bigint,
