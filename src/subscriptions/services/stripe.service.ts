@@ -19,9 +19,15 @@ export class StripeService {
     @Inject(config.KEY)
     private readonly configService: ConfigType<typeof config>,
   ) {
-    this.stripe = new Stripe(this.configService.stripe.apiKey, {
+    const apiKey = this.configService.stripe.apiKey || 'sk_test_placeholder';
+    this.stripe = new Stripe(apiKey, {
       apiVersion: '2026-06-24.dahlia',
     });
+    if (!this.configService.stripe.apiKey) {
+      this.logger.warn(
+        'STRIPE_API_KEY no está configurada. StripeService se inicializó con un placeholder (modo desarrollo).',
+      );
+    }
   }
 
   /**

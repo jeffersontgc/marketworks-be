@@ -11,9 +11,9 @@ export class GoogleStrategy extends PassportStrategy(Strategy, 'google') {
     private readonly configService: ConfigType<typeof config>,
   ) {
     super({
-      clientID: configService.google.clientId,
-      clientSecret: configService.google.clientSecret,
-      callbackURL: configService.google.callbackUrl,
+      clientID: configService.google.clientId || 'placeholder-google-client-id',
+      clientSecret: configService.google.clientSecret || 'placeholder-google-client-secret',
+      callbackURL: configService.google.callbackUrl || 'http://localhost:3000/auth/google/callback',
       scope: ['email', 'profile'],
     });
   }
