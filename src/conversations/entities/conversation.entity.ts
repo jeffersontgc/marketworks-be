@@ -79,8 +79,9 @@ export class Conversation {
   @Field(() => Booking, { nullable: true })
   booking?: Booking | null;
 
+  /** Relación ORM. En GraphQL el historial se expone paginado: `messagePage`. */
   @OneToMany(() => Message, (message) => message.conversation)
-  @Field(() => [Message], { nullable: 'items' })
+  @HideField()
   messages?: Message[];
 
   // ─── Campos calculados para la lista de conversaciones ───────────────────────

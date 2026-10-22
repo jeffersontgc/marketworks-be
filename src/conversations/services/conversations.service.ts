@@ -47,6 +47,19 @@ export interface OffersUpdatedEvent {
   offers: { uuid: string; offerStatus: OfferStatus }[];
 }
 
+/** Mensaje guardado: el gateway lo publica en tiempo real. */
+export interface MessageCreatedEvent {
+  conversationUuid: string;
+  participantUuids: string[];
+  message: Message;
+}
+
+/** Página de mensajes en orden cronológico; `hasMore` = hay más antiguos. */
+export interface MessagesPageResult {
+  data: Message[];
+  hasMore: boolean;
+}
+
 export interface ConversationViewer {
   uuid: string;
   role: UserRole | null;
@@ -181,62 +194,42 @@ export class ConversationsService {
     const { page, take, userUuid } = args;
     const skip = (page - 1) * take;
 
+    // Usuario consultante (para contar no-leídos que él no envió).
+    const viewer = userUuid
+      ? await this.userRepo.findOne({
+          where: { uuid: userUuid },
+          select: { id: true },
+        })
+      : null;
+
+    // Solo relaciones *-a-uno: `offset/limit` es seguro y permite ordenar por
+    // la actividad calculada (antes se ordenaba solo dentro de la página).
     const query = this.conversationRepo
       .createQueryBuilder('conversation')
       .leftJoinAndSelect('conversation.booking', 'booking')
       .leftJoinAndSelect('conversation.client', 'client')
       .leftJoinAndSelect('conversation.professional', 'professional')
-      .orderBy('conversation.createdAt', 'DESC')
-      .skip(skip)
-      .take(take);
+      .addSelect(
+        `COALESCE(
+           (SELECT MAX(m."createdAt") FROM messages m
+             WHERE m.conversation_id = conversation.id AND m."deletedAt" IS NULL),
+           conversation."createdAt")`,
+        'last_activity_at',
+      )
+      .orderBy('last_activity_at', 'DESC')
+      .offset(skip)
+      .limit(take);
 
     if (userUuid) {
-      query.where('client.uuid = :uuid OR professional.uuid = :uuid', {
-        uuid: userUuid,
-      });
+      query.where(
+        'conversation.client_id = :viewerId OR conversation.professional_id = :viewerId',
+        { viewerId: viewer?.id ?? null },
+      );
     }
 
     const [data, total] = await query.getManyAndCount();
     const lastPage = Math.ceil(total / take);
-
-    // Usuario consultante (para contar no-leídos que él no envió).
-    const viewer = userUuid
-      ? await this.userRepo.findOne({ where: { uuid: userUuid } })
-      : null;
-
-    // Adjunta último mensaje (preview + fecha) y no-leídos por conversación.
-    await Promise.all(
-      data.map(async (conv) => {
-        const last = await this.messageRepo.findOne({
-          where: { conversationId: conv.id },
-          order: { createdAt: 'DESC' },
-        });
-        if (last) {
-          conv.lastMessageAt = last.createdAt;
-          conv.lastMessagePreview =
-            last.type === MessageType.OFFER
-              ? '[Oferta]'
-              : (last.messageText ?? '[Archivo]');
-          conv.lastMessageMine = viewer ? last.senderId === viewer.id : false;
-          conv.lastMessageRead = last.isRead;
-        }
-        conv.unreadCount = viewer
-          ? await this.messageRepo
-              .createQueryBuilder('m')
-              .where('m.conversation_id = :cid', { cid: conv.id })
-              .andWhere('m.sender_id != :uid', { uid: viewer.id })
-              .andWhere('m.is_read = false')
-              .getCount()
-          : 0;
-      }),
-    );
-
-    // Ordena por actividad reciente (último mensaje, o creación si no hay).
-    data.sort(
-      (a, b) =>
-        (b.lastMessageAt ?? b.createdAt).getTime() -
-        (a.lastMessageAt ?? a.createdAt).getTime(),
-    );
+    await this.attachLastMessageSummaries(data, viewer?.id);
 
     return {
       data,
@@ -248,6 +241,71 @@ export class ConversationsService {
     };
   }
 
+  /**
+   * Último mensaje (preview, fecha, mío/leído) y no-leídos de cada conversación
+   * de la página: dos consultas en total, no dos por conversación.
+   */
+  private async attachLastMessageSummaries(
+    conversations: Conversation[],
+    viewerId: number | undefined,
+  ): Promise<void> {
+    if (conversations.length === 0) return;
+    const conversationIds = conversations.map((conversation) => conversation.id);
+
+    const lastMessages: {
+      conversationId: string;
+      type: MessageType;
+      messageText: string | null;
+      senderId: string;
+      isRead: boolean;
+      createdAt: Date;
+    }[] = await this.messageRepo.query(
+      `SELECT DISTINCT ON (m.conversation_id)
+              m.conversation_id AS "conversationId", m.type,
+              m.message_text AS "messageText", m.sender_id AS "senderId",
+              m.is_read AS "isRead", m."createdAt" AS "createdAt"
+         FROM messages m
+        WHERE m.conversation_id = ANY($1) AND m."deletedAt" IS NULL
+        ORDER BY m.conversation_id, m."createdAt" DESC, m.id DESC`,
+      [conversationIds],
+    );
+    const unreadCounts: { conversationId: string; count: number }[] =
+      viewerId != null
+        ? await this.messageRepo.query(
+            `SELECT m.conversation_id AS "conversationId", COUNT(*)::int AS count
+               FROM messages m
+              WHERE m.conversation_id = ANY($1) AND m.sender_id <> $2
+                AND m.is_read = false AND m."deletedAt" IS NULL
+              GROUP BY m.conversation_id`,
+            [conversationIds, viewerId],
+          )
+        : [];
+
+    // `bigint` llega como string desde pg: se indexa todo por String(id).
+    const lastByConversation = new Map(
+      lastMessages.map((message) => [message.conversationId, message]),
+    );
+    const unreadByConversation = new Map(
+      unreadCounts.map((row) => [row.conversationId, row.count]),
+    );
+    for (const conversation of conversations) {
+      const key = String(conversation.id);
+      const last = lastByConversation.get(key);
+      if (last) {
+        conversation.lastMessageAt = last.createdAt;
+        conversation.lastMessagePreview =
+          last.type === MessageType.OFFER
+            ? '[Oferta]'
+            : (last.messageText ?? '[Archivo]');
+        conversation.lastMessageMine =
+          viewerId != null && last.senderId === String(viewerId);
+        conversation.lastMessageRead = last.isRead;
+      }
+      conversation.unreadCount = unreadByConversation.get(key) ?? 0;
+    }
+  }
+
+  /** Conversación sin mensajes: el historial va paginado (`findMessagesPage`). */
   async findOne(uuid: string): Promise<Conversation> {
     const conversation = await this.conversationRepo.findOne({
       where: { uuid },
@@ -256,17 +314,49 @@ export class ConversationsService {
         booking: { client: true, service: true },
         client: true,
         professional: true,
-        messages: {
-          sender: true,
-          files: true,
-        },
       },
-      // Sin orden explícito Postgres no garantiza el cronológico.
-      order: { messages: { createdAt: 'ASC' } },
     });
     if (!conversation)
       throw new NotFoundException(`Conversación ${uuid} no encontrada`);
     return conversation;
+  }
+
+  /**
+   * Los `take` mensajes más recientes anteriores a `beforeUuid` (o los últimos
+   * si no se indica), en orden cronológico. Cursor por (fecha, id): estable
+   * aunque lleguen mensajes nuevos mientras se pagina.
+   */
+  async findMessagesPage(
+    conversationId: number,
+    take: number,
+    beforeUuid?: string,
+  ): Promise<MessagesPageResult> {
+    const query = this.messageRepo
+      .createQueryBuilder('message')
+      .select('message.id', 'id')
+      .where('message.conversation_id = :conversationId', { conversationId })
+      .orderBy('message.createdAt', 'DESC')
+      .addOrderBy('message.id', 'DESC')
+      .limit(take + 1); // uno de más para saber si quedan anteriores
+    if (beforeUuid) {
+      // El cursor se resuelve en SQL: conserva los microsegundos de la fecha.
+      query.andWhere(
+        `(message."createdAt", message.id) < (
+           SELECT cursor."createdAt", cursor.id FROM messages cursor
+            WHERE cursor.uuid = :beforeUuid AND cursor.conversation_id = :conversationId)`,
+        { beforeUuid },
+      );
+    }
+    const rows = await query.getRawMany<{ id: string }>();
+    const pageIds = rows.slice(0, take).map((row) => row.id);
+    if (pageIds.length === 0) return { data: [], hasMore: false };
+
+    const data = await this.messageRepo.find({
+      where: { id: In(pageIds) },
+      relations: { sender: true, files: true },
+      order: { createdAt: 'ASC', id: 'ASC' },
+    });
+    return { data, hasMore: rows.length > take };
   }
 
   /**
@@ -360,15 +450,19 @@ export class ConversationsService {
       offerAmount,
     } = args;
 
-    // Ruta caliente del chat: solo las columnas que se usan aquí.
+    // Ruta caliente del chat: solo las columnas que se usan aquí (los uuid de
+    // los participantes son para avisarles en su sala personal).
     const conversation = await this.conversationRepo.findOne({
       where: { uuid: conversationUuid },
+      relations: { client: true, professional: true },
       select: {
         id: true,
         uuid: true,
         isClosed: true,
         clientId: true,
         professionalId: true,
+        client: { id: true, uuid: true },
+        professional: { id: true, uuid: true },
       },
     });
     if (!conversation)
@@ -500,6 +594,14 @@ export class ConversationsService {
         pref: 'allow_messages',
       })
       .catch(() => undefined); // la notificación nunca bloquea el envío
+
+    // El gateway lo reenvía a la sala y a las salas personales, sin importar
+    // si el mensaje entró por socket o por la mutación de GraphQL.
+    this.eventEmitter.emit('conversation.message.created', {
+      conversationUuid: conversation.uuid,
+      participantUuids: [conversation.client.uuid, conversation.professional.uuid],
+      message: fullMessage,
+    } satisfies MessageCreatedEvent);
 
     return fullMessage;
   }

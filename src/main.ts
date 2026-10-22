@@ -5,6 +5,7 @@ import * as helmet from 'helmet';
 import { json, urlencoded } from 'express';
 import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
 import { AppModule } from './app.module';
+import { RedisIoAdapter } from './common/adapters/redis-io.adapter';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule, { rawBody: true });
@@ -81,7 +82,12 @@ async function bootstrap() {
     }),
   );
 
-  // ── 6. Swagger — Solo en desarrollo ────────────────────────────────────────
+  // ── 6. socket.io sobre Redis — los eventos del chat cruzan instancias ───────
+  const redisIoAdapter = new RedisIoAdapter(app);
+  await redisIoAdapter.connectToRedis();
+  app.useWebSocketAdapter(redisIoAdapter);
+
+  // ── 7. Swagger — Solo en desarrollo ────────────────────────────────────────
   // En producción no exponemos la documentación de la API
   if (process.env.NODE_ENV !== 'production') {
     const config = new DocumentBuilder()

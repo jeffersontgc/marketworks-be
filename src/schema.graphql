@@ -192,12 +192,12 @@ type Conversation {
   client: User!
   professional: User!
   booking: Booking
-  messages: [Message]!
   lastMessagePreview: String
   lastMessageAt: DateTime
   lastMessageMine: Boolean
   lastMessageRead: Boolean
   unreadCount: Int!
+  messagePage(take: Int! = 30, beforeUuid: String): MessagesPage!
 }
 
 enum ConversationType {
@@ -483,6 +483,11 @@ type ConversationsPaginated {
   prevPage: Int
   nextPage: Int
   lastPage: Int
+}
+
+type MessagesPage {
+  data: [Message!]!
+  hasMore: Boolean!
 }
 
 type ContactProfessionalResponse {

@@ -1,4 +1,11 @@
-import { Resolver, Query, Mutation, Args } from '@nestjs/graphql';
+import {
+  Resolver,
+  Query,
+  Mutation,
+  Args,
+  ResolveField,
+  Parent,
+} from '@nestjs/graphql';
 import { UseGuards } from '@nestjs/common';
 import { GqlAuthGuard } from '../../auth/guards/gql-auth.guard';
 import { AdminRoleGuard } from '../../auth/guards/admin-role.guard';
@@ -15,6 +22,8 @@ import { ConversationsPaginated } from '../models/conversations';
 import { CreateConversationInput } from '../dto/create-conversation.input';
 import { CreateMessageInput } from '../dto/create-message.input';
 import { FetchConversationsArgs } from '../dto/fetch-conversations.args';
+import { FetchMessagesPageArgs } from '../dto/fetch-messages-page.args';
+import { MessagesPage } from '../models/messages-page';
 import { SuccessResponse } from '../../utils/models/success';
 import { ContactProfessionalResponse } from '../models/contact-professional.response';
 
@@ -49,6 +58,22 @@ export class ConversationsResolver {
     // El panel de soporte también lee los chats de SOPORTE.
     await this.conversationsService.assertCanAccess(uuid, user, true);
     return this.conversationsService.findOne(uuid);
+  }
+
+  /**
+   * Historial paginado (los más recientes primero en llegar, en orden
+   * cronológico). El acceso ya lo validó la consulta que devolvió la conversación.
+   */
+  @ResolveField(() => MessagesPage)
+  messagePage(
+    @Parent() conversation: Conversation,
+    @Args() args: FetchMessagesPageArgs,
+  ) {
+    return this.conversationsService.findMessagesPage(
+      conversation.id,
+      args.take,
+      args.beforeUuid,
+    );
   }
 
   /** Alta manual de conversaciones: administración (la app usa contactProfessional). */
