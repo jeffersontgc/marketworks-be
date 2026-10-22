@@ -1,4 +1,8 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import {
   Repository,
@@ -28,6 +32,7 @@ import { ServiceScheduleInput } from '../dto/service-schedule.input';
 import { ServiceAttributeValueInput } from '../dto/service-attribute-value.input';
 import { FetchServicesArgs } from '../dto/fetch-services.args';
 import { SuccessResponse } from '../../utils/models/success';
+import { UserRole } from '../../utils/enums';
 import {
   countDistinctProfessionals,
   sortActiveSubscribersFirst,
@@ -522,6 +527,22 @@ export class ServicesService {
     });
     if (!service) throw new NotFoundException(`Service ${uuid} no encontrado`);
     return service;
+  }
+
+  /** Solo el profesional dueño del servicio (o un admin) puede modificarlo. */
+  async assertOwnsService(
+    uuid: string,
+    viewer: { uuid: string; role: UserRole | null },
+  ): Promise<void> {
+    if (viewer.role === UserRole.ADMIN) return;
+    const owned = await this.serviceRepo.exists({
+      where: { uuid, professional: { uuid: viewer.uuid } },
+    });
+    if (!owned) {
+      throw new ForbiddenException(
+        'Solo puede modificar sus propios servicios.',
+      );
+    }
   }
 
   private async resolveWorkId(workUuid?: string): Promise<number | undefined> {

@@ -228,8 +228,10 @@ type Booking {
   latitude: Float
   longitude: Float
   totalPrice: Float
-  startPin: String
   startedAt: DateTime
+  cancellationReason: BookingCancellationReason
+  cancellationNote: String
+  cancelledAt: DateTime
   createdAt: DateTime!
   updatedAt: DateTime!
   client: User!
@@ -237,6 +239,8 @@ type Booking {
   service: Service
   conversation: Conversation
   review: Review
+  cancelledBy: User
+  startPin: String
 }
 
 enum BookingStatus {
@@ -246,6 +250,15 @@ enum BookingStatus {
   IN_PROGRESS
   CANCELLED
   COMPLETED
+}
+
+enum BookingCancellationReason {
+  SCHEDULE_CONFLICT
+  FOUND_ANOTHER_PROFESSIONAL
+  NO_LONGER_NEEDED
+  PRICE_DISAGREEMENT
+  NO_RESPONSE
+  OTHER
 }
 
 type Notification {
@@ -322,14 +335,10 @@ type User {
   firstname: String!
   lastname: String!
   description: String
-  phone: String
-  email: String!
   authProvider: String!
   pictureProfile: String
   city: City
   municipality: Municipality
-  latitude: Float
-  longitude: Float
   isVerified: Boolean!
   verificationStatus: VerificationStatus!
   handlesEmergencies: Boolean!
@@ -338,8 +347,6 @@ type User {
   roleId: Float!
   role: Role!
   banType: BanStatus!
-  banUntil: DateTime
-  banReason: String
   createdAt: DateTime!
   updatedAt: DateTime!
   workType: Work
@@ -350,6 +357,12 @@ type User {
   subscription: Subscription
   unreadNotifications: Int!
   unreadMessages: Int!
+  email: String
+  latitude: Float
+  longitude: Float
+  banUntil: DateTime
+  banReason: String
+  phone: String
   rating: Float!
   reviewsCount: Int!
   hasActivePromo: Boolean!
@@ -409,6 +422,7 @@ type ServicesPaginated {
   prevPage: Int
   nextPage: Int
   lastPage: Int
+  professionalsTotal: Int
 }
 
 type NotificationsPaginated {
@@ -427,6 +441,13 @@ type BookingsPaginated {
   prevPage: Int
   nextPage: Int
   lastPage: Int
+}
+
+type BookingCounts {
+  all: Int!
+  active: Int!
+  completed: Int!
+  cancelled: Int!
 }
 
 type ProfessionalDashboardStats {
@@ -462,6 +483,13 @@ type ConversationsPaginated {
   prevPage: Int
   nextPage: Int
   lastPage: Int
+}
+
+type ContactProfessionalResponse {
+  status: String!
+  uuid: String
+  message: String
+  isExistingConversation: Boolean!
 }
 
 type AuthResponse {
@@ -751,8 +779,9 @@ type Query {
   promoServices(page: Int = 1, take: Int = 10): ServicesPaginated!
   service(uuid: String!): Service!
   notifications(page: Int! = 1, take: Int! = 20, userUuid: String!, isRead: Boolean): NotificationsPaginated!
-  bookings(page: Int! = 1, take: Int! = 20, status: BookingStatus, clientUuid: String, professionalUuid: String): BookingsPaginated!
+  bookings(page: Int! = 1, take: Int! = 20, status: BookingStatus, statuses: [BookingStatus!], sort: BookingSort! = CREATED_DESC, clientUuid: String, professionalUuid: String): BookingsPaginated!
   booking(uuid: String!): Booking!
+  myBookingCounts(asProfessional: Boolean = false): BookingCounts!
   upcomingBookings(professionalUuid: String!, take: Int = 10): [Booking!]!
   professionalDashboardStats(professionalUuid: String!): ProfessionalDashboardStats!
   professionalAdvancedStats(professionalUuid: String!): ProfessionalAdvancedStats!
@@ -800,6 +829,13 @@ input ServiceAttributeBooleanFilterInput {
   value: Boolean!
 }
 
+enum BookingSort {
+  CREATED_DESC
+  ACTIVE_FIRST
+  SCHEDULED_ASC
+  SCHEDULED_DESC
+}
+
 type Mutation {
   registerClient(input: RegisterInput!): AuthResponse!
   registerProfessional(input: RegisterInput!): AuthResponse!
@@ -842,7 +878,7 @@ type Mutation {
   createReview(input: CreateReviewInput!): SuccessResponse!
   createUserReport(input: CreateUserReportInput!): SuccessResponse!
   createConversation(input: CreateConversationInput!): SuccessResponse!
-  contactProfessional(clientUuid: String!, serviceUuid: String!, scheduledDate: String, addressUuid: String): SuccessResponse!
+  contactProfessional(clientUuid: String!, serviceUuid: String!, scheduledDate: String, addressUuid: String): ContactProfessionalResponse!
   sendMessage(input: CreateMessageInput!): SuccessResponse!
   markConversationAsRead(conversationUuid: String!, userUuid: String!): SuccessResponse!
   respondToOffer(messageUuid: String!, userUuid: String!, accept: Boolean!): SuccessResponse!
@@ -1074,7 +1110,9 @@ input CreateBookingInput {
 input UpdateBookingInput {
   uuid: String!
   status: BookingStatus
-  actorUuid: String
+  actorUuid: String @deprecated(reason: "El actor se toma del token de sesión.")
+  cancellationReason: BookingCancellationReason
+  cancellationNote: String
   scheduledDate: DateTime
   address: String
   latitude: Float
@@ -1084,14 +1122,14 @@ input UpdateBookingInput {
 
 input CreateReviewInput {
   bookingUuid: String!
-  clientUuid: String!
-  professionalUuid: String!
+  clientUuid: String @deprecated(reason: "El cliente se toma del token de sesión.")
+  professionalUuid: String @deprecated(reason: "El profesional se toma de la reserva.")
   rating: Int!
   comment: String
 }
 
 input CreateUserReportInput {
-  reporterUuid: String!
+  reporterUuid: String @deprecated(reason: "Quien reporta se toma del token de sesión.")
   reportedUuid: String!
   bookingUuid: String
   reason: ReportReason!

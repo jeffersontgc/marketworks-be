@@ -82,21 +82,21 @@ describe('BookingsService', () => {
     findOne: jest.fn(),
     count: jest.fn(),
     query: jest.fn(),
-    create: jest.fn((dto) => ({ ...dto, uuid: 'mocked-uuid-12345' })),
-    save: jest.fn((booking) => Promise.resolve(booking)),
+    create: jest.fn((dto: object) => ({ ...dto, uuid: 'mocked-uuid-12345' })),
+    save: jest.fn((booking: object) => Promise.resolve(booking)),
     update: jest.fn(),
     softDelete: jest.fn(),
   };
   const mockReviewRepo = {
-    create: jest.fn((dto) => dto),
-    save: jest.fn((review) =>
+    create: jest.fn((dto: object) => dto),
+    save: jest.fn((review: object) =>
       Promise.resolve({ ...review, uuid: 'review-uuid' }),
     ),
   };
   const mockReportRepo = {
     findOne: jest.fn(),
-    create: jest.fn((dto) => dto),
-    save: jest.fn((report) =>
+    create: jest.fn((dto: object) => dto),
+    save: jest.fn((report: object) =>
       Promise.resolve({ ...report, uuid: 'report-uuid' }),
     ),
   };

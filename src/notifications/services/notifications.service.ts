@@ -9,7 +9,7 @@ import { CreateNotificationInput } from '../dto/create-notification.input';
 import { FetchNotificationsArgs } from '../dto/fetch-notifications.args';
 import { SuccessResponse } from '../../utils/models/success';
 import { PushService } from '../push/push.service';
-import { NotificationType } from '../../utils/enums';
+import { NotificationType, UserRole } from '../../utils/enums';
 
 /** Parámetros del canal unificado de notificación (in-app + push). */
 export interface NotifyUserParams {
@@ -138,11 +138,19 @@ export class NotificationsService {
     return { status: 'ok', uuid: saved.uuid };
   }
 
-  async markAsRead(uuid: string): Promise<SuccessResponse> {
+  /** Marca como leída una notificación del propio usuario (las ajenas: "no existe"). */
+  async markAsRead(
+    uuid: string,
+    viewer: { uuid: string; role: UserRole | null },
+  ): Promise<SuccessResponse> {
     const notification = await this.notificationRepo.findOne({
       where: { uuid },
+      relations: { user: true },
     });
-    if (!notification)
+    const isOwner =
+      viewer.role === UserRole.ADMIN ||
+      notification?.user?.uuid === viewer.uuid;
+    if (!notification || !isOwner)
       throw new NotFoundException(`Notificación ${uuid} no existe`);
 
     await this.notificationRepo.update(

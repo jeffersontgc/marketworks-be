@@ -11,6 +11,7 @@ import { GqlAuthGuard } from './guards/gql-auth.guard';
 import { GqlThrottlerGuard } from './guards/gql-throttler.guard';
 import { CurrentUser } from './decorators/current-user.decorator';
 import { User } from '../users/entities/user.entity';
+import { markAsSelfView } from '../users/privacy/user-privacy';
 import { SuccessResponse } from '../utils/models/success';
 import { JwtPayload, ValidatedUser } from './strategies/jwt.strategy';
 
@@ -38,7 +39,7 @@ export class AuthResolver {
   ): Promise<AuthResponse> {
     const result = await this.authService.registerClient(input);
     this.setRefreshCookie(ctx.res, result.user);
-    return result;
+    return this.asSelfView(result);
   }
 
   @Mutation(() => AuthResponse)
@@ -50,21 +51,21 @@ export class AuthResolver {
   ): Promise<AuthResponse> {
     const result = await this.authService.registerProfessional(input);
     this.setRefreshCookie(ctx.res, result.user);
-    return result;
+    return this.asSelfView(result);
   }
 
   // ─── Login local ───────────────────────────────────────────────────────────
 
   @Mutation(() => AuthResponse)
   @UseGuards(GqlThrottlerGuard)
-  // @Throttle({ auth: {} })
+  @Throttle({ auth: {} })
   async login(
     @Args('input') input: LoginInput,
     @Context() ctx: { res: Response },
   ): Promise<AuthResponse> {
     const result = await this.authService.login(input);
     this.setRefreshCookie(ctx.res, result.user);
-    return result;
+    return this.asSelfView(result);
   }
 
   // ─── Google (móvil: idToken de expo-auth-session) ───────────────────────────
@@ -78,7 +79,7 @@ export class AuthResolver {
   ): Promise<AuthResponse> {
     const result = await this.authService.loginWithGoogle(idToken);
     this.setRefreshCookie(ctx.res, result.user);
-    return result;
+    return this.asSelfView(result);
   }
 
   // ─── Restablecer contraseña (código por email) ───────────────────────────────
@@ -113,7 +114,7 @@ export class AuthResolver {
     }
     const result = await this.authService.refreshTokens(token);
     this.setRefreshCookie(ctx.res, result.user);
-    return result;
+    return this.asSelfView(result);
   }
 
   // ─── Logout ────────────────────────────────────────────────────────────────
@@ -132,6 +133,15 @@ export class AuthResolver {
   }
 
   // ─── Helper ────────────────────────────────────────────────────────────────
+
+  /**
+   * El usuario devuelto es quien se acaba de autenticar, pero la request aún
+   * no trae token: se marca como vista propia para que vea su email, etc.
+   */
+  private asSelfView(result: AuthResponse): AuthResponse {
+    markAsSelfView(result.user);
+    return result;
+  }
 
   private setRefreshCookie(res: Response, user: User): void {
     const refreshToken = this.authService.generateRefreshToken(user);

@@ -72,6 +72,14 @@ const ADMIN_ONLY_FIELDS = [
 /** Reportes que siguen abiertos (no se permite duplicarlos). */
 const OPEN_REPORT_STATUSES = [ReportStatus.PENDING, ReportStatus.INVESTIGATING];
 
+/** Fila de `countForActor` (`COUNT(...)::int` llega como number). */
+interface BookingCountsRow {
+  all_count: number;
+  active_count: number;
+  completed_count: number;
+  cancelled_count: number;
+}
+
 const omitUndefined = <T extends Record<string, unknown>>(
   values: T,
 ): Partial<T> =>
@@ -231,7 +239,7 @@ export class BookingsService {
     asProfessional: boolean,
   ): Promise<BookingCounts> {
     const ownerColumn = asProfessional ? 'professional_id' : 'client_id';
-    const [counts] = await this.bookingRepo.query(
+    const [counts]: BookingCountsRow[] = await this.bookingRepo.query(
       `SELECT COUNT(*)::int AS all_count,
               COUNT(*) FILTER (WHERE status = ANY($2::booking_status[]))::int AS active_count,
               COUNT(*) FILTER (WHERE status = $3)::int AS completed_count,
@@ -285,20 +293,21 @@ export class BookingsService {
     if (!user) return { acceptanceRate: 0, pendingReplyCount: 0 };
     const professionalId = user.id;
 
-    const bookingCounts = await this.bookingRepo.query(
-      `SELECT
+    const bookingCounts: { decided: string; cancelled: string }[] =
+      await this.bookingRepo.query(
+        `SELECT
          COUNT(*) FILTER (WHERE status <> $2) AS decided,
          COUNT(*) FILTER (WHERE status = $3) AS cancelled
        FROM bookings
        WHERE professional_id = $1 AND "deletedAt" IS NULL`,
-      [professionalId, BookingStatus.PENDING, BookingStatus.CANCELLED],
-    );
+        [professionalId, BookingStatus.PENDING, BookingStatus.CANCELLED],
+      );
     const decided = Number(bookingCounts[0]?.decided ?? 0);
     const cancelled = Number(bookingCounts[0]?.cancelled ?? 0);
     const acceptanceRate =
       decided > 0 ? Math.round(((decided - cancelled) / decided) * 100) : 0;
 
-    const unansweredReviews = await this.reviewRepo.query(
+    const unansweredReviews: { total: string }[] = await this.reviewRepo.query(
       `SELECT COUNT(*) AS total
          FROM reviews
         WHERE professional_id = $1
@@ -497,7 +506,7 @@ export class BookingsService {
     // `args.actorUuid` se ignora: el actor sale del token.
     const { uuid, status, cancellationReason, cancellationNote } = args;
     const booking = await this.findOne(uuid, actor);
-    const party = this.partyOf(booking, actor) as BookingParty;
+    const party = this.partyOf(booking, actor);
 
     if (
       party !== BookingParty.ADMIN &&

@@ -11,6 +11,7 @@ import { CheckoutSessionInput } from '../dto/checkout-session.input';
 import { FetchSubscriptionsArgs } from '../dto/fetch-subscriptions.args';
 import { SuccessResponse } from '../../utils/models/success';
 import { GqlAuthGuard } from '../../auth/guards/gql-auth.guard';
+import { AdminRoleGuard } from '../../auth/guards/admin-role.guard';
 import { CurrentUser } from '../../auth/decorators/current-user.decorator';
 import { ValidatedUser } from '../../auth/strategies/jwt.strategy';
 
@@ -23,11 +24,13 @@ export class SubscriptionsResolver {
   // ─────────────────────────────────────────────────────────
 
   @Query(() => SubscriptionsPaginated, { name: 'subscriptions' })
+  @UseGuards(GqlAuthGuard, AdminRoleGuard)
   findAll(@Args() args: FetchSubscriptionsArgs) {
     return this.subscriptionsService.findAll(args);
   }
 
   @Query(() => Subscription, { name: 'subscription' })
+  @UseGuards(GqlAuthGuard, AdminRoleGuard)
   findOne(@Args('uuid', { type: () => String }) uuid: string) {
     return this.subscriptionsService.findOne(uuid);
   }
@@ -51,12 +54,15 @@ export class SubscriptionsResolver {
   // Mutations — Administración
   // ─────────────────────────────────────────────────────────
 
+  // Sin guard, cualquiera podía darse el plan Pro: solo ADMIN (Stripe usa el webhook).
   @Mutation(() => SuccessResponse)
+  @UseGuards(GqlAuthGuard, AdminRoleGuard)
   createSubscription(@Args('input') input: CreateSubscriptionInput) {
     return this.subscriptionsService.create(input);
   }
 
   @Mutation(() => SuccessResponse)
+  @UseGuards(GqlAuthGuard, AdminRoleGuard)
   updateSubscription(@Args('input') input: UpdateSubscriptionInput) {
     return this.subscriptionsService.update(input);
   }

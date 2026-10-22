@@ -31,8 +31,15 @@ import { FetchUsersArgs } from '../dto/fetch-users.args';
 import { SuccessResponse } from '../../utils/models/success';
 import { Subscription } from '../../subscriptions/entities/subscription.entity';
 import { GqlAuthGuard } from '../../auth/guards/gql-auth.guard';
+import { AdminRoleGuard } from '../../auth/guards/admin-role.guard';
 import { CurrentUser } from '../../auth/decorators/current-user.decorator';
 import { ValidatedUser } from '../../auth/strategies/jwt.strategy';
+import { canSeePrivateUserData } from '../privacy/user-privacy';
+
+/** Contexto GraphQL con el usuario del token (ausente en queries públicas). */
+interface ViewerContext {
+  req?: { user?: ValidatedUser };
+}
 
 @Resolver(() => User)
 export class UsersResolver {
@@ -49,9 +56,9 @@ export class UsersResolver {
     return this.usersService.updateMyProfile(user.uuid, input);
   }
 
-  /** Aprueba o rechaza la verificación de un profesional (flujo del admin). */
+  /** Aprueba o rechaza la verificación de un profesional (solo admin). */
   @Mutation(() => SuccessResponse)
-  @UseGuards(GqlAuthGuard)
+  @UseGuards(GqlAuthGuard, AdminRoleGuard)
   resolveVerification(
     @Args('userUuid', { type: () => String }) userUuid: string,
     @Args('approve', { type: () => Boolean }) approve: boolean,
@@ -186,22 +193,74 @@ export class UsersResolver {
     return this.usersService.removeAddress(user.uuid, uuid);
   }
 
+  // ─── Campos privados (solo el propio usuario o un admin) ─────────────────────
+  // Un `User` aparece anidado en queries públicas (reseñas, servicios), así que
+  // los datos personales se filtran aquí, a nivel de campo.
+
   // Suscripción del usuario (null si no tiene). Permite a `me` saber si es Pro.
   @ResolveField(() => Subscription, { name: 'subscription', nullable: true })
-  subscription(@Parent() user: User) {
+  subscription(@Parent() user: User, @Context() context: ViewerContext) {
+    if (!canSeePrivateUserData(user, context.req?.user)) return null;
     return this.usersService.getSubscriptionForUser(user.id);
   }
 
   // Conteo de notificaciones sin leer (valor directo en `me`).
   @ResolveField(() => Int, { name: 'unreadNotifications' })
-  unreadNotifications(@Parent() user: User) {
+  unreadNotifications(@Parent() user: User, @Context() context: ViewerContext) {
+    if (!canSeePrivateUserData(user, context.req?.user)) return 0;
     return this.usersService.getUnreadNotificationsCount(user.id);
   }
 
   // Conteo de mensajes sin leer (valor directo en `me`).
   @ResolveField(() => Int, { name: 'unreadMessages' })
-  unreadMessages(@Parent() user: User) {
+  unreadMessages(@Parent() user: User, @Context() context: ViewerContext) {
+    if (!canSeePrivateUserData(user, context.req?.user)) return 0;
     return this.usersService.getUnreadMessagesCount(user.id);
+  }
+
+  @ResolveField(() => String, { name: 'email', nullable: true })
+  email(@Parent() user: User, @Context() context: ViewerContext) {
+    return canSeePrivateUserData(user, context.req?.user) ? user.email : null;
+  }
+
+  @ResolveField(() => Float, { name: 'latitude', nullable: true })
+  latitude(@Parent() user: User, @Context() context: ViewerContext) {
+    return canSeePrivateUserData(user, context.req?.user)
+      ? (user.latitude ?? null)
+      : null;
+  }
+
+  @ResolveField(() => Float, { name: 'longitude', nullable: true })
+  longitude(@Parent() user: User, @Context() context: ViewerContext) {
+    return canSeePrivateUserData(user, context.req?.user)
+      ? (user.longitude ?? null)
+      : null;
+  }
+
+  @ResolveField(() => Date, { name: 'banUntil', nullable: true })
+  banUntil(@Parent() user: User, @Context() context: ViewerContext) {
+    return canSeePrivateUserData(user, context.req?.user)
+      ? (user.banUntil ?? null)
+      : null;
+  }
+
+  @ResolveField(() => String, { name: 'banReason', nullable: true })
+  banReason(@Parent() user: User, @Context() context: ViewerContext) {
+    return canSeePrivateUserData(user, context.req?.user)
+      ? (user.banReason ?? null)
+      : null;
+  }
+
+  /** Teléfono: el propio usuario, un admin o quien comparte una reserva con él. */
+  @ResolveField(() => String, { name: 'phone', nullable: true })
+  async phone(@Parent() user: User, @Context() context: ViewerContext) {
+    if (!user.phone) return null;
+    const viewer = context.req?.user;
+    if (canSeePrivateUserData(user, viewer)) return user.phone;
+    if (!viewer) return null;
+    return (await this.usersService.sharesBooking(viewer.uuid, user.id))
+      ? user.phone
+      : null;
   }
 
   // Calificación promedio del profesional (0 si no tiene reseñas).
@@ -237,27 +296,35 @@ export class UsersResolver {
     return this.usersService.findTopRated(limit);
   }
 
+  // ─── Administración (solo ADMIN) ────────────────────────────────────────────
+
   @Query(() => UsersPaginated, { name: 'users' })
+  @UseGuards(GqlAuthGuard, AdminRoleGuard)
   findAll(@Args() args: FetchUsersArgs) {
     return this.usersService.findAll(args);
   }
 
+  /** Perfil público (los campos privados los filtra la política de privacidad). */
   @Query(() => User, { name: 'user' })
   findOne(@Args('uuid', { type: () => String }) uuid: string) {
     return this.usersService.findOne(uuid);
   }
 
+  /** Puede asignar cualquier rol (incluido ADMIN): jamás debe ser público. */
   @Mutation(() => SuccessResponse)
+  @UseGuards(GqlAuthGuard, AdminRoleGuard)
   createUser(@Args('input') input: CreateUserInput) {
     return this.usersService.create(input);
   }
 
   @Mutation(() => SuccessResponse)
+  @UseGuards(GqlAuthGuard, AdminRoleGuard)
   updateUser(@Args('input') input: UpdateUserInput) {
     return this.usersService.update(input);
   }
 
   @Mutation(() => SuccessResponse)
+  @UseGuards(GqlAuthGuard, AdminRoleGuard)
   removeUser(@Args('uuid', { type: () => String }) uuid: string) {
     return this.usersService.remove(uuid);
   }

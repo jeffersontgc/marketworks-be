@@ -189,7 +189,18 @@ En producción, el endpoint devuelve 404, evitando que atacantes puedan descubri
 - Transiciones de estado validadas por rol; solo el profesional inicia con PIN (`startBookingWithPin`, con `@Throttle({ auth })` contra fuerza bruta del PIN de 4 dígitos).
 - `startPin` se oculta a todo el que no sea el cliente de la reserva.
 
-> ⚠️ **Pendiente (fuera de este módulo):** otros resolvers siguen recibiendo el usuario por argumento sin guard ni control de dueño — p. ej. `contactProfessional(clientUuid)`, `conversations(userUuid)`, `markConversationAsRead`, `respondToOffer`, `myFavoriteUuids(userUuid)`, `notifications(userUuid)`. Aplicar el mismo patrón.
+## 10. Autorización en el resto de la API
+
+| Patrón | Dónde | Cómo |
+|---|---|---|
+| **Solo ADMIN** | `users`, `createUser` (asigna roles), `updateUser`, `removeUser`, `resolveVerification`, `createWork`/`updateWork`/`removeWork`, `subscriptions`, `subscription`, `createSubscription`/`updateSubscription`, `admin*Kpis`/`adminSecurityAudits`/`adminMarketplaceHealth`, `createNotification`, `createConversation` | `@UseGuards(GqlAuthGuard, AdminRoleGuard)` |
+| **"Soy yo"** (el uuid de usuario del argumento debe ser el del token) | favoritos, `notifications`, `markAllNotificationsAsRead`, `sendTestPush`, `conversations`, `contactProfessional`, `sendMessage`, `markConversationAsRead`, `respondToOffer`, `registerView`, `professionalViewSummary`, `professionalFinancials`, `professionalReputation`, `createService` | `OwnUserArgsGuard` + `@OwnUserArgs('userUuid' \| 'input.senderUuid' …)` ([own-user-args.guard.ts](../src/auth/guards/own-user-args.guard.ts)). Se declara por operación porque el mismo nombre no siempre es "yo". El admin puede actuar por cualquiera. |
+| **Dueño del recurso** | `conversation`, `sendMessage`, `markConversationAsRead`, `respondToOffer` (participantes; agentes de soporte solo en chats SUPPORT), `markNotificationAsRead`, `updateService`/`removeService` | Chequeo en el servicio (`assertCanAccess`, `assertOwnsService`…). Lo ajeno responde "no existe". |
+| **Privacidad por campo** | `User.email`, `latitude`, `longitude`, `banUntil`, `banReason`, `unreadMessages`, `unreadNotifications`, `subscription` → solo el propio usuario o admin. `User.phone` → además, quien comparte una reserva con él | `@ResolveField` en `UsersResolver` con [user-privacy.ts](../src/users/privacy/user-privacy.ts). Necesario porque `User` aparece anidado en queries públicas (`reviews.client`, `services.professional`). Login/registro marcan al usuario devuelto como "vista propia". |
+
+Públicas a propósito: catálogos (`cities`, `municipalities`, `works`, `roles`), búsqueda/descubrimiento (`services`, `service`, `popularServices`, `promoServices`, `topRatedProfessionals`, `popularWorks`), `user` (perfil público, sin campos privados), `reviews` y `supportFaqs`.
+
+> `login` vuelve a tener `@Throttle({ auth: {} })` (estaba comentado: el login quedaba con el límite por defecto de 100/min).
 
 ## Checklist de Seguridad para Producción
 

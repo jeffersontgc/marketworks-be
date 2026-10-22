@@ -1,4 +1,4 @@
-import { ObjectType, Field, HideField, Float, Int } from '@nestjs/graphql';
+import { ObjectType, Field, HideField } from '@nestjs/graphql';
 import { ApiProperty } from '@nestjs/swagger';
 import {
   Entity,
@@ -39,7 +39,10 @@ export class User {
   @HideField()
   id: number;
 
-  @ApiProperty({ description: 'Identificador único UUID del usuario', example: 'd3b07384-d113-49c3-a5f1-831818274771' })
+  @ApiProperty({
+    description: 'Identificador único UUID del usuario',
+    example: 'd3b07384-d113-49c3-a5f1-831818274771',
+  })
   @Column({ type: 'uuid', unique: true, default: () => 'gen_random_uuid()' })
   @Field(() => String)
   uuid: string;
@@ -59,19 +62,27 @@ export class User {
   description?: string;
 
   @Column({ type: 'varchar', length: 50, nullable: true })
-  @Field(() => String, { nullable: true })
+  @HideField() // privado: lo expone UsersResolver según user-privacy
   phone?: string;
 
-  @ApiProperty({ description: 'Correo electrónico único del usuario', example: 'juan.perez@example.com' })
+  @ApiProperty({
+    description: 'Correo electrónico único del usuario',
+    example: 'juan.perez@example.com',
+  })
   @Column({ type: 'varchar', length: 255, unique: true })
-  @Field(() => String)
+  @HideField() // privado: lo expone UsersResolver según user-privacy
   email: string;
 
   @Column({ type: 'varchar', length: 255, nullable: true })
   @HideField()
   password?: string;
 
-  @Column({ name: 'password_reset_code', type: 'varchar', length: 255, nullable: true })
+  @Column({
+    name: 'password_reset_code',
+    type: 'varchar',
+    length: 255,
+    nullable: true,
+  })
   @HideField()
   passwordResetCode?: string | null;
 
@@ -99,7 +110,11 @@ export class User {
   @HideField()
   googleId?: string;
 
-  @ApiProperty({ description: 'URL de la foto de perfil del usuario', example: 'https://example.com/foto.jpg', nullable: true })
+  @ApiProperty({
+    description: 'URL de la foto de perfil del usuario',
+    example: 'https://example.com/foto.jpg',
+    nullable: true,
+  })
   @Column({
     name: 'picture_profile',
     type: 'varchar',
@@ -119,7 +134,12 @@ export class User {
   city?: Relation<City>;
 
   /** Token de Expo Push para notificaciones push (por dispositivo/última sesión). */
-  @Column({ name: 'expo_push_token', type: 'varchar', length: 255, nullable: true })
+  @Column({
+    name: 'expo_push_token',
+    type: 'varchar',
+    length: 255,
+    nullable: true,
+  })
   @HideField()
   expoPushToken?: string | null;
 
@@ -133,19 +153,25 @@ export class User {
   municipality?: Relation<Municipality>;
 
   @Column({ type: 'decimal', precision: 10, scale: 7, nullable: true })
-  @Field(() => Float, { nullable: true })
+  @HideField() // privado: lo expone UsersResolver según user-privacy
   latitude?: number;
 
   @Column({ type: 'decimal', precision: 10, scale: 7, nullable: true })
-  @Field(() => Float, { nullable: true })
+  @HideField() // privado: lo expone UsersResolver según user-privacy
   longitude?: number;
 
-  @ApiProperty({ description: 'Indica si la cuenta del usuario está verificada', example: true })
+  @ApiProperty({
+    description: 'Indica si la cuenta del usuario está verificada',
+    example: true,
+  })
   @Column({ name: 'is_verified', type: 'boolean', default: false })
   @Field(() => Boolean)
   isVerified: boolean;
 
-  @ApiProperty({ description: 'Estado de la solicitud de verificación', enum: VerificationStatus })
+  @ApiProperty({
+    description: 'Estado de la solicitud de verificación',
+    enum: VerificationStatus,
+  })
   @Column({
     name: 'verification_status',
     type: 'enum',
@@ -198,11 +224,11 @@ export class User {
   banType: BanStatus;
 
   @Column({ name: 'ban_until', type: 'timestamp', nullable: true })
-  @Field(() => Date, { nullable: true })
+  @HideField() // privado: lo expone UsersResolver según user-privacy
   banUntil?: Date;
 
   @Column({ name: 'ban_reason', type: 'text', nullable: true })
-  @Field(() => String, { nullable: true })
+  @HideField() // privado: lo expone UsersResolver según user-privacy
   banReason?: string;
 
   @ApiProperty({ description: 'Fecha de creación del registro' })

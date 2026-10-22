@@ -282,6 +282,24 @@ export class UsersService {
   }
 
   /**
+   * ¿`viewerUuid` y el usuario `targetId` comparten alguna reserva (como
+   * cliente y profesional)? Habilita ver el teléfono de la contraparte.
+   */
+  async sharesBooking(viewerUuid: string, targetId: number): Promise<boolean> {
+    const rows: unknown[] = await this.userRepo.manager.query(
+      `SELECT 1
+         FROM bookings b
+         JOIN users viewer ON viewer.uuid = $1
+        WHERE b."deletedAt" IS NULL
+          AND ((b.client_id = viewer.id AND b.professional_id = $2)
+            OR (b.professional_id = viewer.id AND b.client_id = $2))
+        LIMIT 1`,
+      [viewerUuid, targetId],
+    );
+    return rows.length > 0;
+  }
+
+  /**
    * Cantidad de mensajes sin leer en conversaciones del usuario
    * (resolve-field `User.unreadMessages`). Cuenta mensajes no leídos que el
    * usuario NO envió, en conversaciones donde participa.

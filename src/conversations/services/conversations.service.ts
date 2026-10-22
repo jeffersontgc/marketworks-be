@@ -26,8 +26,16 @@ import {
   OfferStatus,
   BookingStatus,
   NotificationType,
+  ConversationType,
+  UserRole,
 } from '../../utils/enums';
 import { NotificationsService } from '../../notifications/services/notifications.service';
+
+/** Quien opera sobre una conversación (del JWT). */
+export interface ConversationViewer {
+  uuid: string;
+  role: UserRole | null;
+}
 
 @Injectable()
 export class ConversationsService {
@@ -241,6 +249,57 @@ export class ConversationsService {
     if (!conversation)
       throw new NotFoundException(`Conversación ${uuid} no encontrada`);
     return conversation;
+  }
+
+  /**
+   * ¿Puede `viewer` usar la conversación? Sus participantes (cliente y
+   * profesional/agente), un admin, o un agente de soporte si es de SOPORTE
+   * (`includeStaff`). Si no, "no existe": no se revela que la conversación existe.
+   */
+  async assertCanAccess(
+    conversationUuid: string,
+    viewer: ConversationViewer,
+    includeStaff = false,
+  ): Promise<void> {
+    const conversation = await this.conversationRepo.findOne({
+      where: { uuid: conversationUuid },
+      relations: { client: true, professional: true },
+    });
+    if (!conversation || !this.canAccess(conversation, viewer, includeStaff)) {
+      throw new NotFoundException(
+        `Conversación ${conversationUuid} no encontrada`,
+      );
+    }
+  }
+
+  /** Igual que `assertCanAccess`, partiendo de un mensaje (p. ej. una oferta). */
+  async assertCanAccessMessage(
+    messageUuid: string,
+    viewer: ConversationViewer,
+  ): Promise<void> {
+    const message = await this.messageRepo.findOne({
+      where: { uuid: messageUuid },
+      relations: { conversation: { client: true, professional: true } },
+    });
+    if (!message || !this.canAccess(message.conversation, viewer, false)) {
+      throw new NotFoundException(`Mensaje ${messageUuid} no existe`);
+    }
+  }
+
+  private canAccess(
+    conversation: Conversation,
+    viewer: ConversationViewer,
+    includeStaff: boolean,
+  ): boolean {
+    if (viewer.role === UserRole.ADMIN) return true;
+    const isParticipant =
+      conversation.client?.uuid === viewer.uuid ||
+      conversation.professional?.uuid === viewer.uuid;
+    const isSupportStaff =
+      includeStaff &&
+      viewer.role === UserRole.SUPPORT &&
+      conversation.type === ConversationType.SUPPORT;
+    return isParticipant || isSupportStaff;
   }
 
   async create(args: CreateConversationInput): Promise<SuccessResponse> {

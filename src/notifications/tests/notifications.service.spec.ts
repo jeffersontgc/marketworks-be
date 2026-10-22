@@ -9,7 +9,8 @@ import { NotificationsService } from '../services/notifications.service';
 import { Notification } from '../entities/notification.entity';
 import { User } from '../../users/entities/user.entity';
 import { PushService } from '../push/push.service';
-import { NotificationType } from '../../utils/enums';
+import { NotificationType, UserRole } from '../../utils/enums';
+import { NotFoundException } from '@nestjs/common';
 
 const mockNotificationRepo = {
   create: jest.fn((dto) => ({ ...dto, id: 1 })),
@@ -17,6 +18,7 @@ const mockNotificationRepo = {
   query: jest.fn(),
   findOne: jest.fn(),
   findAndCount: jest.fn(),
+  update: jest.fn(),
 };
 
 const mockUserRepo = {
@@ -37,7 +39,10 @@ describe('NotificationsService.notifyUser (in-app + push)', () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         NotificationsService,
-        { provide: getRepositoryToken(Notification), useValue: mockNotificationRepo },
+        {
+          provide: getRepositoryToken(Notification),
+          useValue: mockNotificationRepo,
+        },
         { provide: getRepositoryToken(User), useValue: mockUserRepo },
         { provide: PushService, useValue: mockPushService },
       ],
@@ -130,7 +135,10 @@ describe('NotificationsService.sendTestPush', () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         NotificationsService,
-        { provide: getRepositoryToken(Notification), useValue: mockNotificationRepo },
+        {
+          provide: getRepositoryToken(Notification),
+          useValue: mockNotificationRepo,
+        },
         { provide: getRepositoryToken(User), useValue: mockUserRepo },
         { provide: PushService, useValue: mockPushService },
       ],
@@ -139,7 +147,11 @@ describe('NotificationsService.sendTestPush', () => {
   });
 
   it('devuelve no_token si el usuario no registró token push', async () => {
-    mockUserRepo.findOne.mockResolvedValue({ id: 1, uuid: 'u', expoPushToken: null });
+    mockUserRepo.findOne.mockResolvedValue({
+      id: 1,
+      uuid: 'u',
+      expoPushToken: null,
+    });
     const res = await service.sendTestPush('u');
     expect(res.status).toBe('no_token');
     expect(mockPushService.sendToTokens).not.toHaveBeenCalled();
@@ -154,5 +166,48 @@ describe('NotificationsService.sendTestPush', () => {
     const res = await service.sendTestPush('u');
     expect(res.status).toBe('ok');
     expect(mockPushService.sendToTokens).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('NotificationsService.markAsRead (dueño)', () => {
+  let service: NotificationsService;
+  const owner = { uuid: 'owner-uuid', role: UserRole.CLIENT };
+
+  beforeEach(async () => {
+    jest.clearAllMocks();
+    const module: TestingModule = await Test.createTestingModule({
+      providers: [
+        NotificationsService,
+        {
+          provide: getRepositoryToken(Notification),
+          useValue: mockNotificationRepo,
+        },
+        { provide: getRepositoryToken(User), useValue: mockUserRepo },
+        { provide: PushService, useValue: mockPushService },
+      ],
+    }).compile();
+    service = module.get(NotificationsService);
+    mockNotificationRepo.findOne.mockResolvedValue({
+      id: 9,
+      uuid: 'notif-uuid',
+      user: { uuid: 'owner-uuid' },
+    });
+  });
+
+  it('el dueño marca su notificación como leída', async () => {
+    await service.markAsRead('notif-uuid', owner);
+
+    expect(mockNotificationRepo.update).toHaveBeenCalledWith(
+      { id: 9 },
+      { isRead: true },
+    );
+  });
+
+  it('otro usuario no puede marcar una notificación ajena (responde "no existe")', async () => {
+    // Regresión: markNotificationAsRead no tenía guard ni chequeo de dueño.
+    await expect(
+      service.markAsRead('notif-uuid', { uuid: 'otro', role: UserRole.CLIENT }),
+    ).rejects.toThrow(NotFoundException);
+    expect(mockNotificationRepo.update).not.toHaveBeenCalled();
   });
 });

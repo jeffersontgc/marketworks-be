@@ -15,6 +15,14 @@ import { CreateServiceInput } from '../dto/create-service.input';
 import { UpdateServiceInput } from '../dto/update-service.input';
 import { FetchServicesArgs } from '../dto/fetch-services.args';
 import { SuccessResponse } from '../../utils/models/success';
+import { UseGuards } from '@nestjs/common';
+import { GqlAuthGuard } from '../../auth/guards/gql-auth.guard';
+import {
+  OwnUserArgs,
+  OwnUserArgsGuard,
+} from '../../auth/guards/own-user-args.guard';
+import { CurrentUser } from '../../auth/decorators/current-user.decorator';
+import { ValidatedUser } from '../../auth/strategies/jwt.strategy';
 
 @Resolver(() => Service)
 export class ServicesResolver {
@@ -48,18 +56,32 @@ export class ServicesResolver {
     return this.servicesService.findOne(uuid);
   }
 
+  // ─── Escritura: solo el profesional dueño (o un admin) ───────────────────────
+
   @Mutation(() => SuccessResponse)
+  @UseGuards(GqlAuthGuard, OwnUserArgsGuard)
+  @OwnUserArgs('input.professionalUuid')
   createService(@Args('input') input: CreateServiceInput) {
     return this.servicesService.create(input);
   }
 
   @Mutation(() => SuccessResponse)
-  updateService(@Args('input') input: UpdateServiceInput) {
+  @UseGuards(GqlAuthGuard)
+  async updateService(
+    @Args('input') input: UpdateServiceInput,
+    @CurrentUser() user: ValidatedUser,
+  ) {
+    await this.servicesService.assertOwnsService(input.uuid, user);
     return this.servicesService.update(input);
   }
 
   @Mutation(() => SuccessResponse)
-  removeService(@Args('uuid', { type: () => String }) uuid: string) {
+  @UseGuards(GqlAuthGuard)
+  async removeService(
+    @Args('uuid', { type: () => String }) uuid: string,
+    @CurrentUser() user: ValidatedUser,
+  ) {
+    await this.servicesService.assertOwnsService(uuid, user);
     return this.servicesService.remove(uuid);
   }
 
