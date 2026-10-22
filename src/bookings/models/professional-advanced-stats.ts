@@ -56,5 +56,4 @@ export class ProfessionalAdvancedStats {
   /** Clientes distintos que guardaron alguno de sus servicios en favoritos. */
   @Field(() => Int)
   favoritesCount: number;
-
 }

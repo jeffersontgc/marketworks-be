@@ -237,13 +237,32 @@ mutation { removeService(uuid: "...") { status } }
 
 ### Reservas y reseñas
 
+> **Todas las operaciones de reservas exigen `Authorization: Bearer`** (salvo `reviews`, pública). El actor sale del token: un no-admin solo ve/modifica reservas donde es cliente o profesional (las ajenas responden `404`), y `clientUuid`/`professionalUuid` deben ser el propio usuario. Los campos `actorUuid`, `clientUuid`/`professionalUuid` de `CreateReviewInput` y `reporterUuid` están **deprecados y se ignoran**.
+>
+> - `updateBooking`: un no-admin solo cambia `status` (fecha, dirección y precio → `403`). Transiciones por rol: el **cliente** solo cancela (desde `PENDING`/`ACCEPTED`/`ON_THE_WAY`); el **profesional** acepta, sale "en camino", cancela y completa un trabajo `IN_PROGRESS`. `IN_PROGRESS` solo se alcanza con `startBookingWithPin` (solo el profesional; con rate limit `auth`). Aceptar genera el PIN si falta. Al cancelar acepta `cancellationReason` + `cancellationNote`.
+> - `startPin` solo se devuelve al **cliente** de la reserva (o admin); a cualquier otro llega `null`.
+> - `createReview`: solo el cliente, reserva `COMPLETED`, una por reserva (`409`). `createUserReport`: el reportado debe ser la contraparte de la reserva; no se duplican reportes abiertos (`409`).
+> - `removeBooking`: solo admin.
+
 ```graphql
-# Listar reservas (paginado + filtros)
-query Bookings($page: Int!, $take: Int!, $status: BookingStatus, $clientUuid: String, $professionalUuid: String) {
-  bookings(page: $page, take: $take, status: $status, clientUuid: $clientUuid, professionalUuid: $professionalUuid) {
+# Listar reservas (paginado en el servidor; take máx. 100)
+query Bookings($page: Int!, $take: Int!, $statuses: [BookingStatus!], $clientUuid: String) {
+  bookings(page: $page, take: $take, statuses: $statuses, clientUuid: $clientUuid, sort: ACTIVE_FIRST) {
     data { uuid title status scheduledAt service { title } professional { firstname } }
-    total currentPage lastPage
+    total currentPage nextPage lastPage
   }
+}
+# sort: CREATED_DESC (default) | ACTIVE_FIRST | SCHEDULED_ASC | SCHEDULED_DESC
+
+# Conteos por filtro de "Mis reservas" (todo el historial del usuario del token)
+query { myBookingCounts(asProfessional: false) { all active completed cancelled } }
+
+# Cancelar con motivo (lo ve la contraparte; se guardan cancelledBy + cancelledAt)
+mutation {
+  updateBooking(input: {
+    uuid: "...", status: CANCELLED,
+    cancellationReason: SCHEDULE_CONFLICT, cancellationNote: "Me surgió un viaje"
+  }) { status }
 }
 
 # Detalle de una reserva

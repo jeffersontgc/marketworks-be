@@ -30,9 +30,9 @@ import { FetchServicesArgs } from '../dto/fetch-services.args';
 import { SuccessResponse } from '../../utils/models/success';
 import {
   countDistinctProfessionals,
-  orderByIds,
   sortActiveSubscribersFirst,
 } from './services-ranking.helpers';
+import { orderByIds } from '../../utils/order-by-ids';
 
 const SERVICE_RELATIONS = {
   professional: { workType: true, city: true, municipality: true },

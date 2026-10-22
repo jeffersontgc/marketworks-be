@@ -20,6 +20,7 @@ import { CreateMessageInput } from '../dto/create-message.input';
 import { FetchConversationsArgs } from '../dto/fetch-conversations.args';
 import { SuccessResponse } from '../../utils/models/success';
 import { ContactProfessionalResponse } from '../models/contact-professional.response';
+import { generateStartPin } from '../../bookings/policies/booking-transitions';
 import {
   MessageType,
   OfferStatus,
@@ -130,7 +131,8 @@ export class ConversationsService {
         address,
         latitude,
         longitude,
-        totalPrice: service.basePrice ?? 0,
+        // Sin precio base ("A convenir") queda nulo: 0 se mostraría como C$0.
+        totalPrice: service.basePrice ?? undefined,
         status: BookingStatus.PENDING,
       }),
     );
@@ -471,9 +473,7 @@ export class ConversationsService {
       // Al aceptar el acuerdo, la reserva pasa a ACEPTADA y se genera el PIN de
       // inicio (4 dígitos) que el profesional ingresará al llegar.
       booking.status = BookingStatus.ACCEPTED;
-      if (!booking.startPin) {
-        booking.startPin = String(Math.floor(1000 + Math.random() * 9000));
-      }
+      if (!booking.startPin) booking.startPin = generateStartPin();
       await this.bookingRepo.save(booking);
       // Notifica al cliente (mismo canal que los demás cambios de estado).
       this.eventEmitter.emit('booking.updated', {

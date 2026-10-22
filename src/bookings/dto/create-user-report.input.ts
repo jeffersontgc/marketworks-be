@@ -5,15 +5,22 @@ import {
   IsOptional,
   IsString,
   IsUUID,
+  MaxLength,
 } from 'class-validator';
 import { ReportReason } from '../../utils/enums';
 
+export const MAX_REPORT_DESCRIPTION_LENGTH = 1000;
+
 @InputType()
 export class CreateUserReportInput {
-  @IsNotEmpty()
+  /** @deprecated Se ignora: quien reporta sale del token. */
+  @IsOptional()
   @IsUUID()
-  @Field(() => String)
-  reporterUuid: string;
+  @Field(() => String, {
+    nullable: true,
+    deprecationReason: 'Quien reporta se toma del token de sesión.',
+  })
+  reporterUuid?: string;
 
   @IsNotEmpty()
   @IsUUID()
@@ -32,6 +39,7 @@ export class CreateUserReportInput {
 
   @IsOptional()
   @IsString()
+  @MaxLength(MAX_REPORT_DESCRIPTION_LENGTH)
   @Field(() => String, { nullable: true })
   description?: string;
 }

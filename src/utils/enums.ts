@@ -123,6 +123,28 @@ export enum SupportTicketCategory {
   OTHER = 'OTHER',
 }
 
+/** Motivo por el que se cancela una reserva (lo ve la contraparte). */
+export enum BookingCancellationReason {
+  SCHEDULE_CONFLICT = 'SCHEDULE_CONFLICT',
+  FOUND_ANOTHER_PROFESSIONAL = 'FOUND_ANOTHER_PROFESSIONAL',
+  NO_LONGER_NEEDED = 'NO_LONGER_NEEDED',
+  PRICE_DISAGREEMENT = 'PRICE_DISAGREEMENT',
+  NO_RESPONSE = 'NO_RESPONSE',
+  OTHER = 'OTHER',
+}
+
+/** Orden del listado de reservas. */
+export enum BookingSort {
+  /** Más recientes primero (por fecha de creación). Default histórico. */
+  CREATED_DESC = 'CREATED_DESC',
+  /** En curso primero; dentro de cada grupo, fecha agendada más reciente. */
+  ACTIVE_FIRST = 'ACTIVE_FIRST',
+  /** Fecha agendada ascendente (próximas primero). */
+  SCHEDULED_ASC = 'SCHEDULED_ASC',
+  /** Fecha agendada descendente. */
+  SCHEDULED_DESC = 'SCHEDULED_DESC',
+}
+
 /** A quién aplica una FAQ de soporte. */
 export enum FaqAudience {
   ALL = 'ALL',
@@ -148,3 +170,7 @@ registerEnumType(ConversationType, { name: 'ConversationType' });
 registerEnumType(SupportTicketStatus, { name: 'SupportTicketStatus' });
 registerEnumType(SupportTicketCategory, { name: 'SupportTicketCategory' });
 registerEnumType(FaqAudience, { name: 'FaqAudience' });
+registerEnumType(BookingCancellationReason, {
+  name: 'BookingCancellationReason',
+});
+registerEnumType(BookingSort, { name: 'BookingSort' });

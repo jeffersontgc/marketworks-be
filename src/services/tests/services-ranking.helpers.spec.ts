@@ -1,8 +1,8 @@
 import {
   countDistinctProfessionals,
-  orderByIds,
   sortActiveSubscribersFirst,
 } from '../services/services-ranking.helpers';
+import { orderByIds } from '../../utils/order-by-ids';
 
 describe('services-ranking.helpers', () => {
   describe('sortActiveSubscribersFirst', () => {

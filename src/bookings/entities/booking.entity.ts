@@ -13,7 +13,7 @@ import {
 } from 'typeorm';
 import { User } from '../../users/entities/user.entity';
 import { Service } from '../../services/entities/service.entity';
-import { BookingStatus } from '../../utils/enums';
+import { BookingCancellationReason, BookingStatus } from '../../utils/enums';
 import { Conversation } from '../../conversations/entities/conversation.entity';
 import { Review } from './review.entity';
 import { UserReport } from './user-report.entity';
@@ -80,16 +80,39 @@ export class Booking {
   totalPrice?: number;
 
   /**
-   * PIN de inicio (4 dígitos). Lo ve el cliente y lo ingresa el profesional al
-   * llegar para pasar la reserva a "en progreso". Se genera al aceptar la oferta.
+   * PIN de inicio (4 dígitos). Lo ve SOLO el cliente (el resolver lo oculta a
+   * cualquier otro) y lo ingresa el profesional al llegar para pasar la
+   * reserva a "en progreso". Se genera al aceptar (oferta o botón).
    */
   @Column({ name: 'start_pin', type: 'varchar', length: 6, nullable: true })
-  @Field(() => String, { nullable: true })
+  @HideField()
   startPin?: string;
 
   @Column({ name: 'started_at', type: 'timestamp', nullable: true })
   @Field(() => Date, { nullable: true })
   startedAt?: Date;
+
+  @Column({
+    name: 'cancellation_reason',
+    type: 'enum',
+    enum: BookingCancellationReason,
+    enumName: 'booking_cancellation_reason',
+    nullable: true,
+  })
+  @Field(() => BookingCancellationReason, { nullable: true })
+  cancellationReason?: BookingCancellationReason | null;
+
+  @Column({ name: 'cancellation_note', type: 'text', nullable: true })
+  @Field(() => String, { nullable: true })
+  cancellationNote?: string | null;
+
+  @Column({ name: 'cancelled_at', type: 'timestamp', nullable: true })
+  @Field(() => Date, { nullable: true })
+  cancelledAt?: Date | null;
+
+  @Column({ name: 'cancelled_by_id', type: 'bigint', nullable: true })
+  @HideField()
+  cancelledById?: number | null;
 
   @CreateDateColumn({ name: 'createdAt', type: 'timestamp' })
   @Field(() => Date)
@@ -136,4 +159,10 @@ export class Booking {
 
   @OneToMany(() => UserReport, (report) => report.booking)
   reports?: UserReport[];
+
+  /** Quién canceló (cliente o profesional); nulo si no se canceló. */
+  @ManyToOne(() => User, { nullable: true, onDelete: 'SET NULL' })
+  @JoinColumn({ name: 'cancelled_by_id' })
+  @Field(() => User, { nullable: true })
+  cancelledBy?: User | null;
 }

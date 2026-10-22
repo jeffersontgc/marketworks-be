@@ -7,7 +7,12 @@ import { Queue } from 'bullmq';
 
 import { Booking } from '../../bookings/entities/booking.entity';
 import { NotificationsService } from '../services/notifications.service';
-import { BookingStatus, NotificationType } from '../../utils/enums';
+import {
+  BookingCancellationReason,
+  BookingStatus,
+  NotificationType,
+} from '../../utils/enums';
+import { CANCELLATION_REASON_LABELS } from '../../bookings/policies/booking-transitions';
 
 /** Hitos de trabajos completados que celebramos con el profesional. */
 const MILESTONES = new Set([1, 5, 10, 25, 50, 100, 250, 500]);
@@ -22,7 +27,13 @@ interface BookingUpdatedPayload {
   status?: BookingStatus;
   /** Quién hizo el cambio (para notificar a la contraparte en cancelaciones). */
   actorUuid?: string;
+  /** Motivo elegido al cancelar (se incluye en el aviso a la contraparte). */
+  cancellationReason?: BookingCancellationReason;
 }
+
+const describeCancellationReason = (
+  reason?: BookingCancellationReason,
+): string => (reason ? ` Motivo: ${CANCELLATION_REASON_LABELS[reason]}.` : '');
 
 interface ReviewCreatedPayload {
   professionalId: number;
@@ -186,7 +197,7 @@ export class BookingStatusListener {
             userId: booking.professionalId,
             type: NotificationType.BOOKING,
             title: 'Reserva cancelada',
-            description: `${clientName} canceló la reserva de "${serviceTitle}".`,
+            description: `${clientName} canceló la reserva de "${serviceTitle}".${describeCancellationReason(payload.cancellationReason)}`,
             redirectUuid: booking.uuid,
           });
         }
@@ -194,7 +205,7 @@ export class BookingStatusListener {
           userId: booking.clientId,
           type: NotificationType.BOOKING,
           title: 'Reserva cancelada',
-          description: `Su reserva de "${serviceTitle}" fue cancelada. Puede buscar otro profesional en Explorar.`,
+          description: `Su reserva de "${serviceTitle}" fue cancelada.${describeCancellationReason(payload.cancellationReason)} Puede buscar otro profesional en Explorar.`,
           redirectUuid: booking.uuid,
         });
       }

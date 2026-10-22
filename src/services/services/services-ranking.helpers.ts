@@ -23,17 +23,6 @@ export const sortActiveSubscribersFirst = <T extends ServiceWithProfessional>(
   );
 };
 
-/** Reordena `rows` según `orderedIds` (descarta ids que no se encontraron). */
-export const orderByIds = <T extends { id: number | string }>(
-  rows: T[],
-  orderedIds: (number | string)[],
-): T[] => {
-  const rowsById = new Map(rows.map((row) => [String(row.id), row]));
-  return orderedIds
-    .map((id) => rowsById.get(String(id)))
-    .filter((row): row is T => row !== undefined);
-};
-
 /** Cantidad de profesionales distintos entre los servicios. */
 export const countDistinctProfessionals = (
   services: ServiceWithProfessional[],

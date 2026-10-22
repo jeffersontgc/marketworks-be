@@ -6,8 +6,11 @@ import {
   IsOptional,
   IsString,
   IsUUID,
+  MaxLength,
 } from 'class-validator';
-import { BookingStatus } from '../../utils/enums';
+import { BookingCancellationReason, BookingStatus } from '../../utils/enums';
+
+export const MAX_CANCELLATION_NOTE_LENGTH = 500;
 
 @InputType()
 export class UpdateBookingInput {
@@ -20,11 +23,29 @@ export class UpdateBookingInput {
   @Field(() => BookingStatus, { nullable: true })
   status?: BookingStatus;
 
-  /** Quién realiza el cambio (para notificar a la contraparte, ej. cancelación). */
+  /**
+   * @deprecated Se ignora: quien realiza el cambio sale del token. Se mantiene
+   * en el schema para no romper a los clientes que todavía lo envían.
+   */
   @IsOptional()
   @IsUUID()
-  @Field(() => String, { nullable: true })
+  @Field(() => String, {
+    nullable: true,
+    deprecationReason: 'El actor se toma del token de sesión.',
+  })
   actorUuid?: string;
+
+  /** Motivo al cancelar (lo ve la contraparte). */
+  @IsOptional()
+  @IsEnum(BookingCancellationReason)
+  @Field(() => BookingCancellationReason, { nullable: true })
+  cancellationReason?: BookingCancellationReason;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(MAX_CANCELLATION_NOTE_LENGTH)
+  @Field(() => String, { nullable: true })
+  cancellationNote?: string;
 
   @IsOptional()
   @IsDate()

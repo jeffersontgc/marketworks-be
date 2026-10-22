@@ -180,6 +180,17 @@ En producción, el endpoint devuelve 404, evitando que atacantes puedan descubri
 
 ---
 
+## 9. Autorización por recurso — Reservas
+
+**Archivo**: [bookings.resolver.ts](../src/bookings/resolvers/bookings.resolver.ts) · política en [booking-transitions.ts](../src/bookings/policies/booking-transitions.ts)
+
+- Todas las queries y mutations de reservas usan `GqlAuthGuard`; el actor se resuelve del JWT (nunca de un argumento).
+- Un no-admin solo accede a reservas donde es cliente o profesional; las ajenas responden "no encontrado" (no se revela su existencia).
+- Transiciones de estado validadas por rol; solo el profesional inicia con PIN (`startBookingWithPin`, con `@Throttle({ auth })` contra fuerza bruta del PIN de 4 dígitos).
+- `startPin` se oculta a todo el que no sea el cliente de la reserva.
+
+> ⚠️ **Pendiente (fuera de este módulo):** otros resolvers siguen recibiendo el usuario por argumento sin guard ni control de dueño — p. ej. `contactProfessional(clientUuid)`, `conversations(userUuid)`, `markConversationAsRead`, `respondToOffer`, `myFavoriteUuids(userUuid)`, `notifications(userUuid)`. Aplicar el mismo patrón.
+
 ## Checklist de Seguridad para Producción
 
 - [ ] `NODE_ENV=production` activado

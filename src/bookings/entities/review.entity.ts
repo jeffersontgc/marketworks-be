@@ -64,7 +64,9 @@ export class Review {
   @HideField()
   deletedAt?: Date;
 
-  @OneToOne(() => Booking, (booking) => booking.review, { onDelete: 'RESTRICT' })
+  @OneToOne(() => Booking, (booking) => booking.review, {
+    onDelete: 'RESTRICT',
+  })
   @JoinColumn({ name: 'booking_id' })
   @Field(() => Booking)
   booking: Booking;
@@ -74,7 +76,9 @@ export class Review {
   @Field(() => User)
   client: User;
 
-  @ManyToOne(() => User, (user) => user.reviewsReceived, { onDelete: 'CASCADE' })
+  @ManyToOne(() => User, (user) => user.reviewsReceived, {
+    onDelete: 'CASCADE',
+  })
   @JoinColumn({ name: 'professional_id' })
   @Field(() => User)
   professional: User;
