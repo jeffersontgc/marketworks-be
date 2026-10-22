@@ -235,6 +235,36 @@ mutation { removeService(uuid: "...") { status } }
 - `ServiceAttributeNumericFilterInput`: `{ key: String!, min: Float, max: Float }`
 - `ServiceAttributeBooleanFilterInput`: `{ key: String!, value: Boolean! }`
 
+### Explorar: cerca de usted y tendencias
+
+Ambas requieren sesión (`GqlAuthGuard`).
+
+```graphql
+# Profesionales dentro del radio, ordenados por distancia (más cercano primero).
+query {
+  nearbyProfessionals(
+    latitude: 12.1149, longitude: -86.2362, radiusKm: 10   # radio 1–50 km (por defecto 5)
+    availableToday: true      # algún servicio con horario habilitado hoy (hora de Nicaragua)
+    verifiedOnly: true
+    handlesEmergencies: true
+    minRating: 4.5
+    workUuid: "..."           # solo quienes ofrecen ese oficio
+    take: 30                  # máx. 50
+  ) {
+    distanceKm approxLatitude approxLongitude fromPrice isAvailableToday
+    professional { uuid firstname lastname pictureProfile isVerified rating reviewsCount workType { name } }
+  }
+}
+
+# Oficios que más crecen esta semana frente a la anterior (en la ciudad indicada o en el país).
+query { trendingWorks(cityUuid: "...", limit: 5) { growthPercent work { uuid name } } }
+```
+
+- **Quién aparece**: profesionales activos (sin ban) con al menos un servicio activo y cuya cobertura incluye el punto del cliente (`allCoverage` o dentro del radio de alguna zona).
+- **Privacidad**: el pin usa `approxLatitude`/`approxLongitude`, redondeadas a ~550 m. La ubicación exacta del profesional nunca sale (`professional.latitude` sigue siendo privada).
+- **Distancia**: haversine desde el punto del cliente, con un prefiltro por rectángulo que usa el índice `idx_users_geo`.
+- **Tendencias**: reservas (peso 3) + nuevas visitas a servicios (peso 1), últimos 7 días contra los 7 anteriores. Solo cuentan los oficios con volumen mínimo en ambas semanas y un crecimiento ≥ 15 %, así nunca se muestra "+600 %" por una visita aislada. Si no hay tendencia real, devuelve `[]`.
+
 ### Reservas y reseñas
 
 > **Todas las operaciones de reservas exigen `Authorization: Bearer`** (salvo `reviews`, pública). El actor sale del token: un no-admin solo ve/modifica reservas donde es cliente o profesional (las ajenas responden `404`), y `clientUuid`/`professionalUuid` deben ser el propio usuario. Los campos `actorUuid`, `clientUuid`/`professionalUuid` de `CreateReviewInput` y `reporterUuid` están **deprecados y se ignoran**.
