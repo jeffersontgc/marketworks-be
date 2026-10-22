@@ -1,10 +1,12 @@
 import {
+  BadRequestException,
+  ConflictException,
   Injectable,
   NotFoundException,
   ForbiddenException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { In, Repository } from 'typeorm';
 import { v4 as uuidv4 } from 'uuid';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 
@@ -32,6 +34,19 @@ import {
 import { NotificationsService } from '../../notifications/services/notifications.service';
 
 /** Quien opera sobre una conversación (del JWT). */
+/** Estados de reserva en los que todavía se puede acordar el precio por oferta. */
+const NEGOTIABLE_BOOKING_STATUSES: BookingStatus[] = [
+  BookingStatus.PENDING,
+  BookingStatus.ACCEPTED,
+  BookingStatus.ON_THE_WAY,
+];
+
+/** Cambio de estado de ofertas para avisar por socket a la sala. */
+export interface OffersUpdatedEvent {
+  conversationUuid: string;
+  offers: { uuid: string; offerStatus: OfferStatus }[];
+}
+
 export interface ConversationViewer {
   uuid: string;
   role: UserRole | null;
@@ -237,7 +252,8 @@ export class ConversationsService {
     const conversation = await this.conversationRepo.findOne({
       where: { uuid },
       relations: {
-        booking: true,
+        // booking.client: el PIN solo se entrega al cliente de la reserva.
+        booking: { client: true, service: true },
         client: true,
         professional: true,
         messages: {
@@ -245,6 +261,8 @@ export class ConversationsService {
           files: true,
         },
       },
+      // Sin orden explícito Postgres no garantiza el cronológico.
+      order: { messages: { createdAt: 'ASC' } },
     });
     if (!conversation)
       throw new NotFoundException(`Conversación ${uuid} no encontrada`);
@@ -342,8 +360,16 @@ export class ConversationsService {
       offerAmount,
     } = args;
 
+    // Ruta caliente del chat: solo las columnas que se usan aquí.
     const conversation = await this.conversationRepo.findOne({
       where: { uuid: conversationUuid },
+      select: {
+        id: true,
+        uuid: true,
+        isClosed: true,
+        clientId: true,
+        professionalId: true,
+      },
     });
     if (!conversation)
       throw new NotFoundException(`Conversación ${conversationUuid} no existe`);
@@ -352,7 +378,16 @@ export class ConversationsService {
         'Esta conversación está cerrada porque el trabajo finalizó.',
       );
 
-    const sender = await this.userRepo.findOne({ where: { uuid: senderUuid } });
+    const sender = await this.userRepo.findOne({
+      where: { uuid: senderUuid },
+      select: {
+        id: true,
+        uuid: true,
+        firstname: true,
+        lastname: true,
+        pictureProfile: true,
+      },
+    });
     if (!sender) throw new NotFoundException(`Emisor ${senderUuid} no existe`);
 
     const isOffer = messageType === MessageType.OFFER;
@@ -373,53 +408,73 @@ export class ConversationsService {
       }
     }
 
-    // Al enviar una nueva oferta, las ofertas previas pendientes pasan a CONTRAOFERTADAS.
+    if (isOffer && !(Number(offerAmount) > 0)) {
+      throw new BadRequestException(
+        'El monto de la oferta debe ser mayor a 0.',
+      );
+    }
+
+    // Al enviar una nueva oferta, las ofertas previas pendientes pasan a
+    // CONTRAOFERTADAS, y se avisa a la sala para que nadie acepte una vieja.
     if (isOffer) {
-      await this.messageRepo.update(
-        {
+      const pendingOffers = await this.messageRepo.find({
+        where: {
           conversationId: conversation.id,
           type: MessageType.OFFER,
           offerStatus: OfferStatus.PENDING,
         },
-        { offerStatus: OfferStatus.COUNTERED },
-      );
+        select: { id: true, uuid: true },
+      });
+      if (pendingOffers.length > 0) {
+        await this.messageRepo.update(
+          { id: In(pendingOffers.map((offer) => offer.id)) },
+          { offerStatus: OfferStatus.COUNTERED },
+        );
+        this.eventEmitter.emit('conversation.offers.updated', {
+          conversationUuid: conversation.uuid,
+          offers: pendingOffers.map((offer) => ({
+            uuid: offer.uuid,
+            offerStatus: OfferStatus.COUNTERED,
+          })),
+        } satisfies OffersUpdatedEvent);
+      }
     }
 
     const message = this.messageRepo.create({
       uuid: uuidv4(),
-      conversation,
-      sender,
+      conversationId: conversation.id,
+      senderId: sender.id,
       type: messageType,
       messageText: content ?? null,
       offerAmount: isOffer ? offerAmount : null,
       offerStatus: isOffer ? OfferStatus.PENDING : null,
+      isRead: false,
     });
 
-    const savedMessage = await this.messageRepo.save(message);
-
-    if (files && files.length > 0) {
-      const fileEntities = files.map((f) =>
-        this.fileRepo.create({
-          uuid: uuidv4(),
-          fileUrl: f.url,
-          fileType: f.type,
-          message: savedMessage,
-        }),
-      );
-      await this.fileRepo.save(fileEntities);
-    }
-
-    const fullMessage = await this.messageRepo.findOne({
-      where: { id: savedMessage.id },
-      relations: {
-        sender: true,
-        files: true,
-      },
+    // Un INSERT simple (sin transacción): el RETURNING trae id y fechas, así
+    // que no hace falta recargar el mensaje.
+    const savedMessage = await this.messageRepo.save(message, {
+      transaction: false,
     });
 
-    if (!fullMessage) {
-      throw new NotFoundException('Error al recuperar el mensaje guardado');
-    }
+    const savedFiles =
+      files && files.length > 0
+        ? await this.fileRepo.save(
+            files.map((file) =>
+              this.fileRepo.create({
+                uuid: uuidv4(),
+                fileUrl: file.url,
+                fileType: file.type,
+                messageId: savedMessage.id,
+              }),
+            ),
+          )
+        : [];
+
+    const fullMessage = Object.assign(savedMessage, {
+      sender,
+      files: savedFiles,
+    });
 
     // Notifica al receptor (in-app + push), respetando su preferencia.
     // `id` es bigint → puede hidratarse como string; se compara por String().
@@ -477,7 +532,8 @@ export class ConversationsService {
 
   /**
    * Acepta o rechaza una oferta. Al aceptar, fija el precio del trabajo
-   * (booking.totalPrice) con el monto de la oferta.
+   * (booking.totalPrice) con el monto de la oferta. Solo se responde una
+   * oferta PENDIENTE, en un chat abierto y con la reserva todavía negociable.
    */
   async respondToOffer(
     messageUuid: string,
@@ -497,11 +553,34 @@ export class ConversationsService {
     if (!user) throw new NotFoundException(`Usuario ${userUuid} no existe`);
 
     // No puedes responder tu propia oferta.
-    if (message.sender.id === user.id)
-      throw new NotFoundException('No puedes responder tu propia oferta');
+    if (String(message.sender.id) === String(user.id))
+      throw new BadRequestException('No puedes responder tu propia oferta');
+    if (message.conversation.isClosed)
+      throw new BadRequestException('Esta conversación ya está cerrada.');
+    const booking = message.conversation.booking;
+    if (booking && !NEGOTIABLE_BOOKING_STATUSES.includes(booking.status)) {
+      throw new BadRequestException(
+        'La reserva ya no admite cambios de precio.',
+      );
+    }
 
-    message.offerStatus = accept ? OfferStatus.ACCEPTED : OfferStatus.REJECTED;
-    await this.messageRepo.save(message);
+    // Actualización condicional: si dos respuestas llegan a la vez (o la oferta
+    // ya fue contraofertada/respondida), solo una gana y la otra se rechaza.
+    const nextStatus = accept ? OfferStatus.ACCEPTED : OfferStatus.REJECTED;
+    const result = await this.messageRepo.update(
+      { id: message.id, offerStatus: OfferStatus.PENDING },
+      { offerStatus: nextStatus },
+    );
+    if (!result.affected) {
+      throw new ConflictException(
+        'Esta oferta ya no está vigente (fue respondida o reemplazada).',
+      );
+    }
+    message.offerStatus = nextStatus;
+    this.eventEmitter.emit('conversation.offers.updated', {
+      conversationUuid: message.conversation.uuid,
+      offers: [{ uuid: message.uuid, offerStatus: nextStatus }],
+    });
 
     // Notifica al emisor de la oferta el resultado (in-app + push).
     const responderName = `${user.firstname} ${user.lastname}`.trim();
@@ -524,21 +603,23 @@ export class ConversationsService {
       })
       .catch(() => undefined);
 
-    if (accept && message.conversation.booking) {
-      const booking = message.conversation.booking;
+    if (accept && booking) {
       if (message.offerAmount != null) {
         booking.totalPrice = message.offerAmount;
       }
-      // Al aceptar el acuerdo, la reserva pasa a ACEPTADA y se genera el PIN de
-      // inicio (4 dígitos) que el profesional ingresará al llegar.
-      booking.status = BookingStatus.ACCEPTED;
+      // El acuerdo deja la reserva ACEPTADA (solo si seguía pendiente: un
+      // trabajo ya "en camino" no retrocede) y con PIN de inicio listo.
+      const wasPending = booking.status === BookingStatus.PENDING;
+      if (wasPending) booking.status = BookingStatus.ACCEPTED;
       if (!booking.startPin) booking.startPin = generateStartPin();
       await this.bookingRepo.save(booking);
-      // Notifica al cliente (mismo canal que los demás cambios de estado).
-      this.eventEmitter.emit('booking.updated', {
-        uuid: booking.uuid,
-        status: BookingStatus.ACCEPTED,
-      });
+      if (wasPending) {
+        // Notifica al cliente (mismo canal que los demás cambios de estado).
+        this.eventEmitter.emit('booking.updated', {
+          uuid: booking.uuid,
+          status: BookingStatus.ACCEPTED,
+        });
+      }
     }
 
     return { status: 'ok', uuid: message.uuid };

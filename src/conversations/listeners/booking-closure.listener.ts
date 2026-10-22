@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { OnEvent } from '@nestjs/event-emitter';
+import { EventEmitter2, OnEvent } from '@nestjs/event-emitter';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 
@@ -23,6 +23,7 @@ export class BookingClosureListener {
     private readonly conversationRepo: Repository<Conversation>,
     @InjectRepository(Booking)
     private readonly bookingRepo: Repository<Booking>,
+    private readonly eventEmitter: EventEmitter2,
   ) {}
 
   @OnEvent('booking.updated')
@@ -42,5 +43,16 @@ export class BookingClosureListener {
       { bookingId: booking.id },
       { isClosed: true },
     );
+    // Avisa al chat abierto (socket) para que bloquee el input al instante.
+    const conversation = await this.conversationRepo.findOne({
+      where: { bookingId: booking.id },
+      select: { uuid: true },
+    });
+    if (conversation) {
+      this.eventEmitter.emit('conversation.updated', {
+        conversationUuid: conversation.uuid,
+        isClosed: true,
+      });
+    }
   }
 }

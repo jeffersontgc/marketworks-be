@@ -288,6 +288,19 @@ mutation CreateUserReport($input: CreateUserReportInput!) { createUserReport(inp
 
 La mensajería en tiempo real también viaja por **socket.io** en el namespace `/conversations`; las mutaciones GraphQL persisten los mensajes. El campo de texto del mensaje es `messageText` (no `content`).
 
+**Socket (`/conversations`)** — handshake con el JWT (`auth.token` o `Authorization: Bearer`):
+
+| Cliente → servidor | Respuesta (ack) / efecto |
+|---|---|
+| `join_conversation { conversationUuid }` | `{ status }`; valida que participe (sin cargar mensajes) |
+| `send_message { conversationUuid, messageType, content?, offerAmount?, files? }` | `{ status: "ok", uuid }` o `{ status: "error", message }`; emite `new_message` a la sala |
+| `typing { conversationUuid, isTyping }` | reenvía `typing { userUuid, isTyping }` a la otra parte |
+| `read_conversation { conversationUuid }` | emite `messages_read { readerUuid, readAt }` |
+
+Servidor → sala: `new_message`, `messages_read`, `typing`, `offers_updated { offers: [{ uuid, offerStatus }] }` (aceptada/rechazada/contraofertada) y `conversation_updated { isClosed }` (al completar/cancelar la reserva).
+
+**Ofertas**: `respondToOffer` solo responde una oferta `PENDING` (actualización atómica: dos respuestas simultáneas no pueden aceptar dos veces → `409`), en un chat abierto y con la reserva en `PENDING`/`ACCEPTED`/`ON_THE_WAY`. Aceptar fija `totalPrice`, genera el PIN y pasa la reserva a `ACCEPTED` solo si estaba `PENDING` (no hace retroceder un trabajo en camino). Enviar una oferta nueva marca las pendientes como `COUNTERED`. El monto debe ser > 0.
+
 ```graphql
 # Listar conversaciones (paginado)
 query Conversations($page: Int!, $take: Int!, $userUuid: String) {

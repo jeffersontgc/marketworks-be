@@ -40,16 +40,21 @@ export class NotificationsService {
   async notifyUser(params: NotifyUserParams): Promise<void> {
     const { userId, type, title, description, redirectUuid, pref } = params;
 
-    if (pref) {
-      // Sin fila de preferencias = todo permitido (default true).
-      const rows: { allow: boolean | null }[] = await this.userRepo.query(
-        `SELECT ${pref} AS allow FROM user_notification_settings WHERE user_id = $1`,
+    // Token push y preferencia en una sola consulta: esto corre en cada mensaje
+    // del chat. Sin fila de preferencias = todo permitido (default true).
+    const recipients: { pushToken: string | null; allow: boolean | null }[] =
+      await this.userRepo.query(
+        `SELECT u.expo_push_token AS "pushToken", ${pref ? `s.${pref}` : 'NULL'} AS allow
+           FROM users u
+           LEFT JOIN user_notification_settings s ON s.user_id = u.id
+          WHERE u.id = $1`,
         [userId],
       );
-      if (rows[0] && rows[0].allow === false) return;
-    }
+    const recipient = recipients[0];
+    if (!recipient || recipient.allow === false) return;
 
-    await this.notificationRepo.save(
+    // `insert` y no `save`: un solo INSERT, sin transacción ni recarga.
+    await this.notificationRepo.insert(
       this.notificationRepo.create({
         uuid: uuidv4(),
         userId,
@@ -60,10 +65,9 @@ export class NotificationsService {
       }),
     );
 
-    const user = await this.userRepo.findOne({ where: { id: userId } });
-    if (user?.expoPushToken) {
+    if (recipient.pushToken) {
       await this.pushService.sendToTokens(
-        [user.expoPushToken],
+        [recipient.pushToken],
         title,
         description,
         { type, redirectUuid: redirectUuid ?? null },

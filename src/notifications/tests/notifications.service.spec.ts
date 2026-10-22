@@ -15,6 +15,7 @@ import { NotFoundException } from '@nestjs/common';
 const mockNotificationRepo = {
   create: jest.fn((dto) => ({ ...dto, id: 1 })),
   save: jest.fn((n) => Promise.resolve({ ...n, uuid: n.uuid ?? 'notif-uuid' })),
+  insert: jest.fn(() => Promise.resolve({ identifiers: [{ id: 1 }] })),
   query: jest.fn(),
   findOne: jest.fn(),
   findAndCount: jest.fn(),
@@ -52,11 +53,9 @@ describe('NotificationsService.notifyUser (in-app + push)', () => {
   });
 
   it('guarda la notificación in-app y envía push cuando hay token', async () => {
-    mockUserRepo.query.mockResolvedValue([]); // sin fila de preferencias
-    mockUserRepo.findOne.mockResolvedValue({
-      id: 7,
-      expoPushToken: 'ExponentPushToken[abc]',
-    });
+    mockUserRepo.query.mockResolvedValue([
+      { pushToken: 'ExponentPushToken[abc]', allow: null },
+    ]);
 
     await service.notifyUser({
       userId: 7,
@@ -66,7 +65,7 @@ describe('NotificationsService.notifyUser (in-app + push)', () => {
       redirectUuid: 'booking-uuid',
     });
 
-    expect(mockNotificationRepo.save).toHaveBeenCalledTimes(1);
+    expect(mockNotificationRepo.insert).toHaveBeenCalledTimes(1);
     const saved = mockNotificationRepo.create.mock.calls[0][0];
     expect(saved).toMatchObject({
       userId: 7,
@@ -83,7 +82,7 @@ describe('NotificationsService.notifyUser (in-app + push)', () => {
   });
 
   it('guarda in-app pero NO envía push si el usuario no tiene token', async () => {
-    mockUserRepo.findOne.mockResolvedValue({ id: 7, expoPushToken: null });
+    mockUserRepo.query.mockResolvedValue([{ pushToken: null, allow: null }]);
 
     await service.notifyUser({
       userId: 7,
@@ -92,12 +91,14 @@ describe('NotificationsService.notifyUser (in-app + push)', () => {
       description: 'd',
     });
 
-    expect(mockNotificationRepo.save).toHaveBeenCalledTimes(1);
+    expect(mockNotificationRepo.insert).toHaveBeenCalledTimes(1);
     expect(mockPushService.sendToTokens).not.toHaveBeenCalled();
   });
 
   it('NO notifica si la preferencia está apagada', async () => {
-    mockUserRepo.query.mockResolvedValue([{ allow: false }]);
+    mockUserRepo.query.mockResolvedValue([
+      { pushToken: 'ExponentPushToken[abc]', allow: false },
+    ]);
 
     await service.notifyUser({
       userId: 7,
@@ -107,13 +108,13 @@ describe('NotificationsService.notifyUser (in-app + push)', () => {
       pref: 'allow_messages',
     });
 
-    expect(mockNotificationRepo.save).not.toHaveBeenCalled();
+    expect(mockNotificationRepo.insert).not.toHaveBeenCalled();
     expect(mockPushService.sendToTokens).not.toHaveBeenCalled();
   });
 
   it('notifica cuando NO existe fila de preferencias (default = permitido)', async () => {
-    mockUserRepo.query.mockResolvedValue([]); // sin fila
-    mockUserRepo.findOne.mockResolvedValue({ id: 7, expoPushToken: null });
+    // LEFT JOIN sin fila de preferencias → `allow` llega NULL.
+    mockUserRepo.query.mockResolvedValue([{ pushToken: null, allow: null }]);
 
     await service.notifyUser({
       userId: 7,
@@ -123,7 +124,20 @@ describe('NotificationsService.notifyUser (in-app + push)', () => {
       pref: 'allow_reviews',
     });
 
-    expect(mockNotificationRepo.save).toHaveBeenCalledTimes(1);
+    expect(mockNotificationRepo.insert).toHaveBeenCalledTimes(1);
+  });
+
+  it('no notifica a un usuario inexistente', async () => {
+    mockUserRepo.query.mockResolvedValue([]);
+
+    await service.notifyUser({
+      userId: 404,
+      type: NotificationType.MESSAGE,
+      title: 't',
+      description: 'd',
+    });
+
+    expect(mockNotificationRepo.insert).not.toHaveBeenCalled();
   });
 });
 
