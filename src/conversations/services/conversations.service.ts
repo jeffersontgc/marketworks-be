@@ -250,7 +250,9 @@ export class ConversationsService {
     viewerId: number | undefined,
   ): Promise<void> {
     if (conversations.length === 0) return;
-    const conversationIds = conversations.map((conversation) => conversation.id);
+    const conversationIds = conversations.map(
+      (conversation) => conversation.id,
+    );
 
     const lastMessages: {
       conversationId: string;
@@ -599,7 +601,10 @@ export class ConversationsService {
     // si el mensaje entró por socket o por la mutación de GraphQL.
     this.eventEmitter.emit('conversation.message.created', {
       conversationUuid: conversation.uuid,
-      participantUuids: [conversation.client.uuid, conversation.professional.uuid],
+      participantUuids: [
+        conversation.client.uuid,
+        conversation.professional.uuid,
+      ],
       message: fullMessage,
     } satisfies MessageCreatedEvent);
 

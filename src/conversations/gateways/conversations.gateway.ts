@@ -113,10 +113,13 @@ export class ConversationsGateway
    */
   private scheduleSessionExpiry(socket: Socket, expiresAtSeconds?: number) {
     if (!expiresAtSeconds) return;
-    (socket.data as SocketData).sessionExpiryTimer = setTimeout(() => {
-      socket.emit('session_expired');
-      socket.disconnect(true);
-    }, Math.max(0, expiresAtSeconds * 1000 - Date.now()));
+    (socket.data as SocketData).sessionExpiryTimer = setTimeout(
+      () => {
+        socket.emit('session_expired');
+        socket.disconnect(true);
+      },
+      Math.max(0, expiresAtSeconds * 1000 - Date.now()),
+    );
   }
 
   /**
@@ -149,9 +152,7 @@ export class ConversationsGateway
       if (!token) throw new Error('Token no provisto');
 
       // Valida firma y expiración; el payload queda en el socket para después.
-      const user = this.jwtService.verify<JwtPayload & { exp?: number }>(
-        token,
-      );
+      const user = this.jwtService.verify<JwtPayload & { exp?: number }>(token);
       (socket.data as SocketData).user = user;
       this.scheduleSessionExpiry(socket, user.exp);
       await socket.join(userRoomOf(user.sub));

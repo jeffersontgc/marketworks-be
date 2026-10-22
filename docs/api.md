@@ -286,18 +286,24 @@ mutation CreateUserReport($input: CreateUserReportInput!) { createUserReport(inp
 
 ### Conversaciones y mensajería
 
-La mensajería en tiempo real también viaja por **socket.io** en el namespace `/conversations`; las mutaciones GraphQL persisten los mensajes. El campo de texto del mensaje es `messageText` (no `content`).
+La mensajería en tiempo real también viaja por **socket.io** en el namespace `/conversations`. Un mensaje se puede enviar por socket o por la mutación `sendMessage`: en ambos casos se publica `new_message` en tiempo real. El campo de texto del mensaje es `messageText` (no `content`).
 
-**Socket (`/conversations`)** — handshake con el JWT (`auth.token` o `Authorization: Bearer`):
+**Socket (`/conversations`)** — handshake con el JWT (`auth.token` o `Authorization: Bearer`). Al conectar, el socket entra a su sala personal `user:<uuid>`. Cuando el JWT vence, el servidor emite `session_expired` y corta el socket; el cliente debe reconectar con un token vigente (la app lo lee en cada reconexión). Con varias instancias, los eventos cruzan entre ellas por Redis (`@socket.io/redis-adapter`).
 
-| Cliente → servidor | Respuesta (ack) / efecto |
-|---|---|
-| `join_conversation { conversationUuid }` | `{ status }`; valida que participe (sin cargar mensajes) |
-| `send_message { conversationUuid, messageType, content?, offerAmount?, files? }` | `{ status: "ok", uuid }` o `{ status: "error", message }`; emite `new_message` a la sala |
-| `typing { conversationUuid, isTyping }` | reenvía `typing { userUuid, isTyping }` a la otra parte |
-| `read_conversation { conversationUuid }` | emite `messages_read { readerUuid, readAt }` |
+| Cliente → servidor | Respuesta (ack) / efecto | Cupo por socket |
+|---|---|---|
+| `join_conversation { conversationUuid }` | `{ status }`; valida que participe (sin cargar mensajes) | 30 / 10 s |
+| `send_message { conversationUuid, messageType, content?, offerAmount?, files? }` | `{ status: "ok", uuid }` o `{ status: "error", message }`; publica `new_message` | 20 / 10 s |
+| `typing { conversationUuid, isTyping }` | reenvía `typing { userUuid, isTyping }` a la otra parte | 30 / 10 s |
+| `read_conversation { conversationUuid }` | emite `messages_read { readerUuid, readAt }` | 30 / 10 s |
 
-Servidor → sala: `new_message`, `messages_read`, `typing`, `offers_updated { offers: [{ uuid, offerStatus }] }` (aceptada/rechazada/contraofertada) y `conversation_updated { isClosed }` (al completar/cancelar la reserva).
+Si un socket supera el cupo, `send_message` y `join_conversation` responden `{ status: "error" }` y `typing` y `read_conversation` se descartan sin aviso.
+
+Servidor → sala del hilo: `new_message`, `messages_read`, `typing`, `offers_updated { offers: [{ uuid, offerStatus }] }` (aceptada/rechazada/contraofertada) y `conversation_updated { isClosed }` (al completar/cancelar la reserva).
+
+Servidor → sala personal: `conversation_activity { conversationUuid, message }` por cada mensaje nuevo de cualquiera de sus chats (la lista de conversaciones se actualiza con esto, sin polling).
+
+El `message` de los eventos solo incluye del remitente `uuid`, `firstname`, `lastname` y `pictureProfile`.
 
 **Ofertas**: `respondToOffer` solo responde una oferta `PENDING` (actualización atómica: dos respuestas simultáneas no pueden aceptar dos veces → `409`), en un chat abierto y con la reserva en `PENDING`/`ACCEPTED`/`ON_THE_WAY`. Aceptar fija `totalPrice`, genera el PIN y pasa la reserva a `ACCEPTED` solo si estaba `PENDING` (no hace retroceder un trabajo en camino). Enviar una oferta nueva marca las pendientes como `COUNTERED`. El monto debe ser > 0.
 
@@ -314,11 +320,16 @@ query Conversations($page: Int!, $take: Int!, $userUuid: String) {
   }
 }
 
-# Detalle de conversación
+# Detalle de conversación con la página de mensajes más reciente (orden cronológico).
+# `messagePage(take = 30, máx. 100, beforeUuid?)`: con `beforeUuid` trae los
+# anteriores a ese mensaje (cursor por fecha + id). `hasMore` = quedan más antiguos.
 query {
   conversation(uuid: "...") {
     uuid
-    messages { uuid type messageText offerAmount offerStatus isRead createdAt }
+    messagePage(take: 30) {
+      hasMore
+      data { uuid type messageText offerAmount offerStatus isRead createdAt }
+    }
   }
 }
 
