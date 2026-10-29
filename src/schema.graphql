@@ -777,6 +777,12 @@ type TrendingWork {
   growthPercent: Int!
 }
 
+type Promotion {
+  service: Service!
+  discountPercent: Int!
+  distanceKm: Float
+}
+
 type Query {
   me: User!
   myNotificationSettings: UserNotificationSetting!
@@ -795,6 +801,8 @@ type Query {
   work(uuid: String!): Work!
   nearbyProfessionals(latitude: Float!, longitude: Float!, radiusKm: Float! = 5, availableToday: Boolean, verifiedOnly: Boolean, handlesEmergencies: Boolean, minRating: Float, workUuid: String, take: Int! = 30): [NearbyProfessional!]!
   trendingWorks(cityUuid: String, limit: Int! = 5): [TrendingWork!]!
+  nearbyPromotions(latitude: Float!, longitude: Float!, radiusKm: Float! = 5, take: Int! = 30): [Promotion!]!
+  favoritePromotions(latitude: Float, longitude: Float, take: Int! = 30): [Promotion!]!
   services(page: Int! = 1, take: Int! = 20, search: String, professionalUuid: String, workUuid: String, attributeFilters: [ServiceAttributeFilterInput!], numericFilters: [ServiceAttributeNumericFilterInput!], booleanFilters: [ServiceAttributeBooleanFilterInput!], verifiedOnly: Boolean, bilingual: Boolean, handlesEmergencies: Boolean, languages: [String!], cityUuid: String, municipalityUuid: String, minRating: Float, priceTypes: [String!], minPrice: Float, maxPrice: Float, onlyActive: Boolean): ServicesPaginated!
   popularServices(limit: Int = 8): [Service!]!
   promoServices(page: Int = 1, take: Int = 10): ServicesPaginated!

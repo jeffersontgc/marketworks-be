@@ -11,6 +11,7 @@ import {
   approximateCoordinate,
   boundingBoxDeltas,
   computeGrowthPercent,
+  coversPointSql,
   currentDayOfWeek,
   haversineDistanceSql,
   roundDistanceKm,
@@ -65,13 +66,7 @@ const NEARBY_PROFESSIONALS_SQL = `
        SELECT AVG(rv.rating) FROM reviews rv
         WHERE rv.professional_id = c.id AND rv."deletedAt" IS NULL
      ) >= $11::float8)
-     AND EXISTS (
-       SELECT 1 FROM professional_coverages pc
-        WHERE pc.professional_id = c.id AND pc."deletedAt" IS NULL
-          AND (pc.all_coverage OR (
-            pc.latitude IS NOT NULL AND pc.longitude IS NOT NULL AND pc.radius_km IS NOT NULL
-            AND ${haversineDistanceSql('pc.latitude', 'pc.longitude')} <= pc.radius_km))
-     )
+     AND ${coversPointSql('c.id')}
    ORDER BY c.distance_km ASC
    LIMIT $12`;
 

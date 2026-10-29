@@ -265,6 +265,15 @@ query { trendingWorks(cityUuid: "...", limit: 5) { growthPercent work { uuid nam
 - **Distancia**: haversine desde el punto del cliente, con un prefiltro por rectángulo que usa el índice `idx_users_geo`.
 - **Tendencias**: reservas (peso 3) + nuevas visitas a servicios (peso 1), últimos 7 días contra los 7 anteriores. Solo cuentan los oficios con volumen mínimo en ambas semanas y un crecimiento ≥ 15 %, así nunca se muestra "+600 %" por una visita aislada. Si no hay tendencia real, devuelve `[]`.
 
+### Promociones (pestaña del cliente)
+
+Ambas requieren sesión. Devuelven `[Promotion]`: `{ service { …basePrice effectivePrice promoEndAt professional }, discountPercent, distanceKm }`.
+
+- `favoritePromotions(latitude?, longitude?, take = 30)`: promos vigentes de los profesionales favoritos del usuario de la sesión y de sus servicios guardados, mayor descuento primero. Con el punto, también calcula `distanceKm`.
+- `nearbyPromotions(latitude, longitude, radiusKm = 5, take = 30)`: promos vigentes de profesionales dentro del radio que cubren el punto, más cercanas primero (misma búsqueda geográfica que `nearbyProfessionals`).
+
+"Vigente" es la misma condición en todo el backend (`services/services/active-promo.sql.ts`): servicio activo, promo habilitada, con precio y `now()` entre `promo_start_at` y `promo_end_at`.
+
 ### Reservas y reseñas
 
 > **Todas las operaciones de reservas exigen `Authorization: Bearer`** (salvo `reviews`, pública). El actor sale del token: un no-admin solo ve/modifica reservas donde es cliente o profesional (las ajenas responden `404`), y `clientUuid`/`professionalUuid` deben ser el propio usuario. Los campos `actorUuid`, `clientUuid`/`professionalUuid` de `CreateReviewInput` y `reporterUuid` están **deprecados y se ignoran**.

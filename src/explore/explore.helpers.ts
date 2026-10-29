@@ -41,6 +41,19 @@ export const haversineDistanceSql = (
      + COS(RADIANS($1::float8)) * COS(RADIANS(${latitudeColumn}))
        * POWER(SIN(RADIANS(${longitudeColumn} - $2::float8) / 2), 2)))))`;
 
+/**
+ * Condición SQL: el profesional (`professionalIdColumn`) cubre el punto
+ * `$1, $2` (cobertura total o el punto dentro del radio de alguna zona).
+ */
+export const coversPointSql = (professionalIdColumn: string): string =>
+  `EXISTS (
+     SELECT 1 FROM professional_coverages pc
+      WHERE pc.professional_id = ${professionalIdColumn} AND pc."deletedAt" IS NULL
+        AND (pc.all_coverage OR (
+          pc.latitude IS NOT NULL AND pc.longitude IS NOT NULL AND pc.radius_km IS NOT NULL
+          AND ${haversineDistanceSql('pc.latitude', 'pc.longitude')} <= pc.radius_km))
+   )`;
+
 /** Día de la semana de hoy en Nicaragua (los horarios se publican en hora local). */
 export const currentDayOfWeek = (now: Date = new Date()): DayOfWeek =>
   new Intl.DateTimeFormat('en-US', {

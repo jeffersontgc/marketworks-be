@@ -38,6 +38,7 @@ import {
   sortActiveSubscribersFirst,
 } from './services-ranking.helpers';
 import { orderByIds } from '../../utils/order-by-ids';
+import { activePromoSql, promoDiscountRatioSql } from './active-promo.sql';
 
 const SERVICE_RELATIONS = {
   professional: { workType: true, city: true, municipality: true },
@@ -416,10 +417,7 @@ export class ServicesService {
   async findPromos(page = 1, take = 10) {
     const skip = (page - 1) * take;
     // Condición de promo vigente (reutilizada por conteo y ranking).
-    const ACTIVE_PROMO_CONDITION = `s.is_active = true AND s."deletedAt" IS NULL
-      AND s.promo_enabled = true AND s.promo_price IS NOT NULL
-      AND s.promo_start_at IS NOT NULL AND s.promo_end_at IS NOT NULL
-      AND now() >= s.promo_start_at AND now() < s.promo_end_at`;
+    const ACTIVE_PROMO_CONDITION = activePromoSql('s');
 
     const countRows: { total: number }[] = await this.serviceRepo.manager.query(
       `SELECT COUNT(*)::int AS total FROM services s WHERE ${ACTIVE_PROMO_CONDITION}`,
@@ -435,7 +433,7 @@ export class ServicesService {
                AND sub."deletedAt" IS NULL
         WHERE ${ACTIVE_PROMO_CONDITION}
         ORDER BY (CASE WHEN sub.id IS NOT NULL THEN 0 ELSE 1 END) ASC,
-                 ((s.base_price - s.promo_price) / NULLIF(s.base_price, 0)) DESC,
+                 ${promoDiscountRatioSql('s')} DESC,
                  s."createdAt" DESC
         LIMIT $1 OFFSET $2`,
       [take, skip],

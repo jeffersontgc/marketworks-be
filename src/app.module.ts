@@ -35,6 +35,7 @@ import { MunicipalitiesModule } from './municipalities/municipalities.module';
 import { FilesModule } from './files/files.module';
 import { MetricsModule } from './metrics/metrics.module';
 import { ExploreModule } from './explore/explore.module';
+import { PromotionsModule } from './promotions/promotions.module';
 
 @Module({
   imports: [
@@ -127,6 +128,7 @@ import { ExploreModule } from './explore/explore.module';
     MunicipalitiesModule,
     WorksModule,
     ExploreModule,
+    PromotionsModule,
     UsersModule,
     ServicesModule,
     BookingsModule,
